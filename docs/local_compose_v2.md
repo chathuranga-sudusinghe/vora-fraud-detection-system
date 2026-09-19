@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document describes the single local Docker Compose foundation for the Enterprise Fraud Detection ML System v2.
+This document describes the single local Docker Compose foundation for the Fraud Detection ML System v2.
 
 The local stack includes:
 

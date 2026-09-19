@@ -34,7 +34,7 @@ Those writes go through the existing `artifacts/metrics/api_metrics.jsonl` path.
 benchmark defaults to writing JSON results under the system temporary directory:
 
 ```text
-<temp>/enterprise_fraud_detection_benchmarks/
+<temp>/fraud_detection_benchmarks/
 ```
 
 Use `--no-output` to print results without writing a result file, or pass
