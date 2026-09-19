@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your interest in contributing to the Enterprise AWS Data Lakehouse ML System. Contributions that improve the project's clarity, reliability, and usability are welcome.
+Thank you for your interest in contributing to the Fraud Detection ML System. Contributions that improve the project's clarity, reliability, and usability are welcome.
 
 ## Contribution Scope
 

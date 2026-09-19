@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This report reconciles two conflicting LightGBM baseline stories for the **Enterprise Fraud Detection ML System with Data Lakehouse Architecture** using repository evidence only.
+This report reconciles two conflicting LightGBM baseline stories for the **Fraud Detection ML System with Data Lakehouse Architecture** using repository evidence only.
 
 The goal is not to select an official baseline yet. The goal is to identify what can be proven, what cannot be proven, and what evidence is missing before the project freezes an official operating point.
 

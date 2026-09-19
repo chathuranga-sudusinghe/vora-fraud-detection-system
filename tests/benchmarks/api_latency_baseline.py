@@ -293,7 +293,7 @@ def run_internal_phase_benchmark(iterations: int) -> dict[str, Any]:
 
 def default_output_path() -> Path:
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    out_dir = Path(tempfile.gettempdir()) / "enterprise_fraud_detection_benchmarks"
+    out_dir = Path(tempfile.gettempdir()) / "fraud_detection_benchmarks"
     out_dir.mkdir(parents=True, exist_ok=True)
     return out_dir / f"api_latency_baseline_{timestamp}.json"
 
