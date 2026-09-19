@@ -1,4 +1,4 @@
-# Enterprise Fraud Detection ML System
+# Fraud Detection ML System
 
 A production-oriented fraud detection ML system combining LightGBM v1 serving through `POST /predict`, CatBoost Model v2 serving through `POST /predict/v2`, FastAPI inference, model-aware Prometheus monitoring, Grafana dashboard readiness, a local lakehouse workflow, batch scoring, basic Kafka event processing, Airflow orchestration definitions, Docker packaging, CI validation, and AWS Terraform infrastructure scaffolding.
 
@@ -68,7 +68,7 @@ The v1 ROC-AUC values come from historical notebook, artifact, and manifest evid
 
 ## Kaggle late-submission benchmark
 
-The completed Enterprise Fraud Detection ML System V2 CatBoost model was submitted to the IEEE-CIS Fraud Detection Kaggle competition as a late-submission benchmark. The objective was to reuse the completed local ML system, generate a valid Kaggle `submission.csv`, and record the score as an external benchmark. This was not a prize competition attempt.
+The completed Fraud Detection ML System V2 CatBoost model was submitted to the IEEE-CIS Fraud Detection Kaggle competition as a late-submission benchmark. The objective was to reuse the completed local ML system, generate a valid Kaggle `submission.csv`, and record the score as an external benchmark. This was not a prize competition attempt.
 
 | Item | Value |
 |---|---|
@@ -739,7 +739,7 @@ Current limitations:
 ## Repository structure
 
 ```text
-enterprise-fraud-detection-ml-system/
+fraud-detection-ml-system/
   .github/
     workflows/ci.yml
     ISSUE_TEMPLATE/

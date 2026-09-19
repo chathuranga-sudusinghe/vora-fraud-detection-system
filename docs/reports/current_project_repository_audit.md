@@ -1,8 +1,8 @@
-# Enterprise Fraud Detection ML System with Data Lakehouse Architecture
+# Fraud Detection ML System with Data Lakehouse Architecture
 
 ## Current Project Repository Audit
 
-> The GitHub repository was renamed to `enterprise-fraud-detection-ml-system` after this audit. The local folder name shown in the audit still reflects the previous repository name. This does not affect the audit findings or Git history.
+> The GitHub repository has been renamed twice since this audit: first to `enterprise-fraud-detection-ml-system`, and then to its current name, `fraud-detection-ml-system`. The repository and local folder names recorded below reflect the state at audit time, not the current name. This does not affect the audit findings or Git history.
 
 > The previous AWS ALB endpoint is currently inactive because the original AWS credits ended. The repository contains evidence of a previous AWS deployment, but this audit did not validate a currently active endpoint.
 
@@ -32,7 +32,7 @@ Tests were not run because the API test path appends to `artifacts/metrics/api_m
 ## Repository and Git Status
 
 - Repository name at audit time: `enterprise-aws-data-lakehouse-ml-system`
-- Current GitHub repository name after rename: `enterprise-fraud-detection-ml-system`
+- GitHub repository name after the first rename: `enterprise-fraud-detection-ml-system` (this name is also historical; the current repository name is `fraud-detection-ml-system`)
 - Repository root: `D:/my_AI_projects/enterprise-aws-data-lakehouse-ml-system`
 - Current branch: `main`
 - Local HEAD SHA: `ab0b103f5daf9f3d46214d29222920550c6ddfd1`
