@@ -1,4 +1,6 @@
-# Fraud Detection API
+# Legacy prediction API snapshot
+
+Source baseline: `b67680df73ee8f5b0377f1d21e83d34d38024183`. This snapshot records the documented pre-MVP routes, response examples, and metric identifiers. The examples describe the previous contract and do not constitute a new test result. See the [API migration plan](../planning/api-migration.md) for the proposed v1.0.0 contract.
 
 ## Overview
 

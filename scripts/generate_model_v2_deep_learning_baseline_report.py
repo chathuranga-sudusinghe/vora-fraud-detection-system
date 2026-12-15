@@ -15,7 +15,7 @@ from ml.experiments.model_v2_deep_learning_baseline import (  # noqa: E402
 
 
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "reports" / "model_v2_deep_learning_baseline_report.md"
+    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "deep-learning-baseline.md"
 )
 METRIC_COLUMNS = [
     "split",

@@ -15,7 +15,7 @@ from ml.experiments.model_v2_controlled_weight_search import (  # noqa: E402
 
 
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "reports" / "model_v2_controlled_weight_search_report.md"
+    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "controlled-weight-search.md"
 )
 SUMMARY_COLUMNS = [
     "candidate",

@@ -15,7 +15,7 @@ from ml.experiments.model_v2_catboost_tuning import (  # noqa: E402
 
 
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "reports" / "model_v2_catboost_tuning_report.md"
+    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "catboost-tuning.md"
 )
 CANDIDATE_COLUMNS = [
     "candidate",

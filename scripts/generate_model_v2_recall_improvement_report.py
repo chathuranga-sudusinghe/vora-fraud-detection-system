@@ -15,7 +15,7 @@ from ml.experiments.model_v2_recall_improvement import (  # noqa: E402
 
 
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "reports" / "model_v2_recall_improvement_report.md"
+    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "recall-improvement.md"
 )
 THRESHOLD_COLUMNS = [
     "threshold",

@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 # -----------------------------
 # App Initialization
 # -----------------------------
-app = FastAPI(title="Fraud Detection API")
+app = FastAPI(title="Vora Fraud Detection System API")
 
 
 # -----------------------------

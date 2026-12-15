@@ -64,3 +64,6 @@ model_artifacts/*_v2.json
 model_artifacts/*_v2.joblib
 model_artifacts/model_v2_evaluation_report.json
 model_artifacts/model_v2_catboost_artifacts.zip
+
+# Disposable project work
+/tmp/

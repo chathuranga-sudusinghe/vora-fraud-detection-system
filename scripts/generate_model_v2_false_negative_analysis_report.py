@@ -15,7 +15,7 @@ from ml.experiments.model_v2_false_negative_analysis import (  # noqa: E402
 
 
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "reports" / "model_v2_false_negative_analysis_report.md"
+    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "false-negative-analysis.md"
 )
 COUNT_COLUMNS = [
     "row_count",
