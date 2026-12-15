@@ -45,7 +45,7 @@ Model v2 artifacts were generated locally and stored outside Git as a GitHub Rel
 
 Release asset:
 
-- Tag: `model-v2-catboost-artifacts-2026-06-27`
+- Tag: `v0.3.0`
 - Asset: `model_v2_catboost_artifacts.zip`
 
 Expected artifact contents:

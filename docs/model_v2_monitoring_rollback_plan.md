@@ -53,7 +53,7 @@ Recommended labels:
 - `endpoint`, such as `/predict` or `/predict/v2`.
 - `model_version`, such as `v1` or `v2`.
 - `model_family`, such as `lightgbm` or `catboost`.
-- `artifact_release_tag`, such as `model-v2-catboost-artifacts-2026-06-27`.
+- `artifact_release_tag`, such as `v0.3.0`.
 - `status`, such as `success`, `validation_error`, or `runtime_error`.
 
 ## 4. Suggested Alert-Rate Policy
@@ -199,7 +199,7 @@ Before enabling a future `/predict/v2` endpoint:
 - Confirm v1 artifacts are unchanged.
 - Confirm Model v2 artifacts are not committed to Git.
 - Download the approved release asset: `model_v2_catboost_artifacts.zip`.
-- Confirm release tag: `model-v2-catboost-artifacts-2026-06-27`.
+- Confirm release tag: `v0.3.0`.
 - Extract artifacts to the configured v2 artifact directory.
 - Run Model v2 artifact reproducibility validation.
 - Confirm expected files are present.
