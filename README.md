@@ -111,11 +111,11 @@ The completed Fraud Detection ML System V2 CatBoost model was submitted to the I
 | Runtime threshold | Implemented | Artifact fact: `0.008540712517184246` in `threshold_v1.json` |
 | Official business operating threshold | Planned | Notebook and persisted artifact use different threshold objectives; decision not finalized |
 | Model v2 `/predict/v2` endpoint | Implemented | `api/main.py` and `ml/inference/predict_v2.py` |
-| Model v2 CatBoost artifacts | Release asset, validated | Tag `model-v2-catboost-artifacts-2026-06-27`, asset `model_v2_catboost_artifacts.zip` |
+| Model v2 CatBoost artifacts | Release asset, validated | Tag `v0.3.0`, asset `model_v2_catboost_artifacts.zip` |
 | Model v2 artifact validation | Passed | Reproducibility validation confirmed required files, 831 features, threshold `0.10`, metadata, and joblib loading |
 | Model-aware Prometheus metrics | Implemented | `api_requests_total` and `api_request_latency_seconds` labels distinguish endpoint, model version, family, and status |
 | Grafana dashboard JSON | Added and validated | `monitoring/grafana/dashboards/model_v2_api_dashboard.json` |
-| Controlled Model v2 production-readiness checkpoint | Completed | Release/tag `model-v2-production-ready-2026-06-27`; readiness report added |
+| Controlled Model v2 production-readiness checkpoint | Completed | Release/tag `v0.4.0`; readiness report added |
 | Lakehouse workflow | Implemented | Local lakehouse directories and transformation scripts exist |
 | Batch scoring | Validated | Historical batch manifest and prediction parquet evidence exist |
 | Kafka event processing | Simulated | Basic local consumer posts Kafka messages to FastAPI |
@@ -227,7 +227,7 @@ Verified facts:
 - Active v1 feature contract: `feature_columns_v1.json`
 - Active v1 threshold file: `threshold_v1.json`
 - Model v2 artifacts are expected locally from the GitHub Release bundle, not committed to Git.
-- Model v2 release tag: `model-v2-catboost-artifacts-2026-06-27`
+- Model v2 release tag: `v0.3.0`
 - Model v2 artifact bundle: `model_v2_catboost_artifacts.zip`
 
 `api/inference.py` is not the active API path and is stale or broken because it expects `fraud_lgbm_v1.pkl`, while the tracked model artifact is `fraud_lgbm_v1.joblib`.
@@ -346,7 +346,7 @@ Model v2 artifact strategy:
 
 ```text
 GitHub Release
-  tag: model-v2-catboost-artifacts-2026-06-27
+  tag: v0.3.0
   asset: model_v2_catboost_artifacts.zip
 ```
 
@@ -821,11 +821,11 @@ fraud-detection-ml-system/
 | Runtime feature contract | Validated | 445 features in `feature_columns_v1.json` |
 | Runtime threshold loading | Implemented | `threshold_v1.json` |
 | Model v2 `/predict/v2` | Implemented | `api/main.py` and `ml/inference/predict_v2.py` |
-| Model v2 CatBoost artifacts | Validated release asset | `model-v2-catboost-artifacts-2026-06-27` / `model_v2_catboost_artifacts.zip` |
+| Model v2 CatBoost artifacts | Validated release asset | `v0.3.0` / `model_v2_catboost_artifacts.zip` |
 | Model v2 artifact reproducibility | Passed | Validated required files, 831 features, threshold `0.10`, metadata, and joblib loading |
 | Model v2 monitoring metrics | Implemented | `api_requests_total` and `api_request_latency_seconds` with model-aware labels |
 | Grafana dashboard JSON | Validated | `monitoring/grafana/dashboards/model_v2_api_dashboard.json` |
-| Controlled production-readiness checkpoint | Completed | `model-v2-production-ready-2026-06-27` |
+| Controlled production-readiness checkpoint | Completed | `v0.4.0` |
 | Official business threshold | Planned | Requires baseline freeze |
 | LightGBM baseline comparison | Validated | Notebook outputs, persisted artifacts, and training manifest |
 | Training pipeline | Implemented | `ml/pipelines/training_pipeline.py` |

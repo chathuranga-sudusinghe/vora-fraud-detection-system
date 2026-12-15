@@ -52,7 +52,7 @@ Optional model-version selection could look like a request field or query parame
 
 Model v2 runtime artifacts should come from the GitHub Release asset:
 
-- Release tag: `model-v2-catboost-artifacts-2026-06-27`
+- Release tag: `v0.3.0`
 - Asset: `model_v2_catboost_artifacts.zip`
 
 The release asset should be downloaded and extracted into a local or server artifact directory outside Git-tracked source files. The serving process should load only the extracted v2 files from the configured v2 artifact directory.
