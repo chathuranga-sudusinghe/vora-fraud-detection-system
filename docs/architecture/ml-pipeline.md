@@ -1,5 +1,7 @@
 # Machine Learning Pipeline
 
+For v1.0.0 scope and acceptance criteria, see the [MVP release plan](../planning/mvp-plan.md). The setup below describes the existing implementation.
+
 ## Overview
 
 The ML pipeline is responsible for training, evaluating, and serving the fraud detection model.

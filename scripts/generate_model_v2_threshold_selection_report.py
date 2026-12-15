@@ -13,7 +13,7 @@ from ml.pipelines.training_pipeline_v2 import run_training_pipeline_v2  # noqa: 
 
 
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "reports" / "model_v2_threshold_selection_report.md"
+    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "threshold-selection.md"
 )
 REPORT_COLUMNS = [
     "threshold",

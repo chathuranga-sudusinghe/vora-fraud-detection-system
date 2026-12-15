@@ -16,7 +16,7 @@ from ml.experiments.model_v2_model_family_comparison import (  # noqa: E402
 
 
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "reports" / "model_v2_model_family_comparison_report.md"
+    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "model-family-comparison.md"
 )
 POLICY_COLUMNS = [
     "model_family",

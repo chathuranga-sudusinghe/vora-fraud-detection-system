@@ -15,7 +15,7 @@ from ml.experiments.model_v2_final_policy_validation import (  # noqa: E402
 
 
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "reports" / "model_v2_final_policy_validation_report.md"
+    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "final-policy-validation.md"
 )
 CANDIDATE_COLUMNS = [
     "candidate",

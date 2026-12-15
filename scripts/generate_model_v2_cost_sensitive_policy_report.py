@@ -16,7 +16,7 @@ from ml.experiments.model_v2_cost_sensitive_policy import (  # noqa: E402
 
 
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "reports" / "model_v2_cost_sensitive_policy_report.md"
+    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "cost-sensitive-policy.md"
 )
 POLICY_REPORT_COLUMNS = [
     "max_alert_rate",

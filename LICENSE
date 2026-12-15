@@ -1,21 +1,86 @@
-MIT License
+Vora Fraud Detection System
+Proprietary Software License — All Rights Reserved
+Based on the Proprietary Portfolio Licensing Standard v1.0
+Effective date: 2026-12-15, for revisions adopting this notice
 
-Copyright (c) 2026 Chathuranga Sudusinghe
+Copyright © 2026 Chathuranga Sudusinghe. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Covered material
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+This license covers the original Vora Fraud Detection System software,
+including fraud scoring, review-capacity workflows, feature engineering,
+and training and evaluation pipelines, as well as architecture designs and
+diagrams, notebooks, infrastructure and configuration, tests,
+documentation, and other eligible project assets in revisions carrying
+this notice, to the extent Chathuranga Sudusinghe holds the applicable
+rights.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Third-party material, including datasets such as the IEEE-CIS Fraud
+Detection competition dataset, research material, models, model weights,
+and libraries, is outside this proprietary claim. The claim also excludes
+other material for which Chathuranga Sudusinghe does not hold the
+applicable rights. Separately licensed material is governed by its own
+terms and notices.
+
+2. Public technical inspection
+
+Vora Fraud Detection System is intended for public technical inspection and engineering
+evaluation. Where repository access is available, you may
+inspect the repository, its documentation, and its engineering
+history through GitHub, and use GitHub features to the extent permitted
+by the applicable GitHub Terms of Service and law. Public access grants
+no additional permission under this license to execute, modify,
+redistribute, or commercially exploit the covered material.
+
+3. Reserved rights
+
+Except to the extent permitted by applicable law, the applicable GitHub
+Terms of Service, a valid existing license, or separate written
+permission, the rights holder reserves all rights to copy, redistribute,
+modify, create derivative works from, sublicense, commercially use or
+deploy, or integrate the covered material into external products or
+services.
+
+The rights holder expressly reserves rights in the covered material
+for text and data mining, ingestion into training datasets, and training,
+fine-tuning, or otherwise developing AI and machine-learning models,
+to the extent those rights may be reserved under applicable law.
+
+Preserve attribution, copyright notices, and provenance where required
+by applicable law or license. Do not falsely claim authorship,
+ownership, affiliation, or endorsement. This license grants no patent
+or trademark rights.
+
+4. Existing and third-party rights
+
+This license preserves statutory rights and exceptions, valid historical
+license grants, rights granted under the applicable GitHub Terms of
+Service, and third-party license and notice obligations. It does not
+alter the notices attached to earlier revisions. This includes valid MIT
+license grants for earlier Vora Fraud Detection revisions. See
+docs/evidence/historical-mit-license.md for the former root license.
+
+5. Additional permission
+
+To request permission for local execution, modification, integration,
+distribution, commercial evaluation, or another use beyond existing
+permissions, use the permission-request contact in the published copyright
+and permissions policy at
+<https://github.com/chathuranga-sudusinghe/.github/blob/dev/COPYRIGHT.md>.
+Any additional permission requires a separate
+signed agreement specifying the parties, covered revision, permitted
+purpose and acts, term, territory, and handling of copies.
+
+6. Warranty and liability
+
+Except as expressly agreed in writing or required by applicable law,
+the covered material is provided as is, without express or implied
+warranties, including warranties of merchantability, fitness for a
+particular purpose, and non-infringement.
+
+To the extent permitted by applicable law, the rights holder is not
+liable for indirect, special, incidental, or consequential loss arising
+from access to or use of the covered material. This section preserves
+mandatory consumer rights and does not exclude or limit liability for
+fraud, death or personal injury resulting from negligence, or any
+other liability that applicable law prohibits excluding or limiting.

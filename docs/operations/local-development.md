@@ -1,8 +1,10 @@
-﻿# Local Docker Compose V2 Foundation
+﻿# Local development with Docker Compose
+
+For v1.0.0 scope and acceptance criteria, see the [MVP release plan](../planning/mvp-plan.md). The setup below describes the existing implementation.
 
 ## Purpose
 
-This document describes the single local Docker Compose foundation for the Fraud Detection ML System v2.
+This document describes the existing local Docker Compose foundation for Vora Fraud Detection System.
 
 The local stack includes:
 
@@ -10,7 +12,7 @@ The local stack includes:
 - Kafka broker
 - Kafka UI
 
-Airflow is intentionally deferred. Future Airflow services should be added to the root `docker-compose.yml`; there is no separate Airflow Compose entrypoint in this foundation.
+The current Compose stack has no Airflow runtime. See the [v1.0.0 event processing and orchestration plan](../planning/event-processing-and-orchestration.md) for the Kafka consumer and Airflow setup.
 
 ## Services
 
@@ -163,5 +165,5 @@ api_request_latency_seconds
 - `/predict/v2` remains the v2 CatBoost endpoint.
 - This Compose foundation does not change prediction logic.
 - This Compose foundation does not modify model artifacts.
-- Airflow services should be added later to the root `docker-compose.yml` in a dedicated branch.
+- Airflow is a v1.0.0 work package with fresh PostgreSQL metadata storage and runtime-injected credentials.
 
