@@ -1,4 +1,4 @@
-from ml.agents import FraudAgent
+from fraud_detection.agents import FraudAgent
 
 
 EXPECTED_KEYS = {

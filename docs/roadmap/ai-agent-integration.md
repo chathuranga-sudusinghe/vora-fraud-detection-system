@@ -6,7 +6,7 @@ Status: deferred roadmap. The [v1.0.0 plan](../planning/mvp-plan.md) covers pred
 
 Consider a read-only assistant that helps an authorized user interpret a scored transaction or locate relevant project-approved context. Start by comparing the proposed workflow with the existing scoring UI and a deterministic explanation or summary. Identify the intended user, permission boundary, permitted inputs, expected improvement, and failure conditions before deciding whether an agent adds enough value.
 
-The checkout contains existing agent code under `ml/agents/` and evaluation scaffolding under `tests/evaluation/`. Inventory it when opening the future issue and assess it against the approved workflow before integrating any of it. Its presence supplies no evidence of acceptance as a product capability.
+Runtime agent work is planned after the `v1.0.0` release. Commit `d3e8d4f52043d7f010c1e9a2dd197cd6099a5822` preserves the earlier prototype and its evaluation scaffolding at `ml/agents/` and `tests/evaluation/`. Use those files as historical reference when defining the future issue and its verification scope.
 
 ## Evidence needed before integration
 

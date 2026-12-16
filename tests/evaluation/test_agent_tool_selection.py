@@ -1,4 +1,4 @@
-from ml.agents import FraudAgent
+from fraud_detection.agents import FraudAgent
 
 
 def test_agent_selects_fraud_risk_tool_for_fraud_analysis():

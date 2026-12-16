@@ -1,4 +1,4 @@
-from ml.agents import FraudAgent
+from fraud_detection.agents import FraudAgent
 
 
 def test_agent_does_not_automatically_block_transactions():

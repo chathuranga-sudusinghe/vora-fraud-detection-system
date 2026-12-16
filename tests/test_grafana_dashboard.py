@@ -8,19 +8,20 @@ DASHBOARD_PATH = (
     / "monitoring"
     / "grafana"
     / "dashboards"
-    / "model_v2_api_dashboard.json"
+    / "fraud-inference.json"
 )
 
 
-def test_model_v2_grafana_dashboard_is_valid_and_references_active_metrics():
+def test_fraud_inference_dashboard_is_valid_and_references_active_metrics():
     dashboard = json.loads(DASHBOARD_PATH.read_text(encoding="utf-8"))
     dashboard_text = json.dumps(dashboard)
 
-    assert dashboard["title"] == "Model v2 API Monitoring"
+    assert dashboard["title"] == "Fraud Inference Monitoring"
     assert "api_requests_total" in dashboard_text
     assert "api_request_latency_seconds_bucket" in dashboard_text
     assert "/predict" in dashboard_text
-    assert "/predict/v2" in dashboard_text
+    assert "/predict/catboost" in dashboard_text
+    assert "/predict/v2" not in dashboard_text
     assert "model_version" in dashboard_text
     assert "model_family" in dashboard_text
     assert "status" in dashboard_text
