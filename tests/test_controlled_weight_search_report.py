@@ -1,13 +1,13 @@
 from fraud_detection.reports import generate_controlled_weight_search_report as report_script
 
 
-def test_generate_model_v2_controlled_weight_search_report_is_non_artifact_workflow(
+def test_generate_catboost_controlled_weight_search_report_is_non_artifact_workflow(
     tmp_path,
     monkeypatch,
 ):
     monkeypatch.setattr(
         report_script,
-        "run_model_v2_controlled_weight_search_experiment",
+        "run_controlled_weight_search_experiment",
         _fake_search_summary,
     )
     output_path = tmp_path / "controlled_weight_search.md"
@@ -19,7 +19,7 @@ def test_generate_model_v2_controlled_weight_search_report_is_non_artifact_workf
     assert result["artifacts_written"] is False
     assert result["candidate_weights"] == [1.0, 3.0]
     report = output_path.read_text(encoding="utf-8")
-    assert "# Model v2 Controlled Weight Search Report" in report
+    assert "# Controlled Weight Search Report" in report
     assert "scale_pos_weight_1.0000" in report
     assert "scale_pos_weight_3.0000" in report
     assert "Validation Threshold Comparison" in report

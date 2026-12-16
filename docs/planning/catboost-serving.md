@@ -1,61 +1,61 @@
-# Model v2 API Integration Plan
+# Historical CatBoost API Integration Proposal
 
-## 1. Current Production State
+Historical planning record for the CatBoost candidate before the v0.5.0 layout change. For the maintained routes and bundle layout, see the [prediction API](../interfaces/prediction-api.md) and [local development guide](../operations/local-development.md#artifact-availability).
 
-The production API currently serves the existing Model v1 inference path through `POST /predict`.
+## 1. Serving Baseline at the Time of the Proposal
 
-Current state:
+When this proposal was written, the API served the legacy LightGBM bundle through `POST /predict`.
 
-- `/predict` remains unchanged and continues to use v1 artifacts.
-- v1 artifacts remain the production artifacts.
-- Model v2 CatBoost artifacts exist as a release asset, not as committed repository files.
-- Runtime API behavior is unchanged.
-- PyTorch remains optional and is not required for normal API serving or CI.
+The proposal recorded the following baseline:
 
-The Model v2 work completed so far covers artifact planning, artifact creation support, release workflow, and reproducibility validation. This document is planning-only and does not integrate Model v2 into runtime code.
+- `/predict` continued to use the production LightGBM bundle.
+- The proposal referred to the CatBoost bundle as a release asset outside the source tree.
+- Normal API serving and CI did not require PyTorch.
 
-## 2. Model v1 /predict Protection Rule
+The earlier work covered bundle creation, release packaging, and reproducibility. The maintained API contract describes the CatBoost integration that followed.
 
-`/predict` must remain the stable Model v1 production endpoint until a separately reviewed implementation branch changes that policy.
+## 2. Compatibility Requirements for the LightGBM Endpoint
+
+`/predict` must remain the stable LightGBM production endpoint until a separately reviewed implementation branch changes that policy.
 
 Protection rule:
 
-- Do not modify `/predict` behavior as part of Model v2 planning.
-- Do not load Model v2 artifacts from the current `/predict` code path.
-- Do not replace, overwrite, rename, or reinterpret v1 artifacts.
-- Keep existing v1 API request and response behavior stable for current clients.
+- Preserve `/predict` behavior while planning the CatBoost endpoint.
+- Keep CatBoost bundle loading outside the LightGBM `/predict` code path.
+- Do not replace, overwrite, rename, or reinterpret legacy LightGBM artifacts.
+- Keep existing legacy LightGBM API request and response behavior stable for current clients.
 
-Any future Model v2 serving work must include explicit v1 regression coverage proving that `/predict` still serves v1 as expected.
+The proposal required regression tests for the LightGBM endpoint.
 
-## 3. Recommended Model v2 Serving Option
+## 3. Proposed CatBoost Endpoint
 
-The recommended first serving option is a separate Model v2 endpoint:
+The proposal recommended a separate CatBoost endpoint:
 
 ```text
 POST /predict/v2
 ```
 
-This keeps v1 production behavior isolated while allowing Model v2 to be validated with explicit clients, controlled traffic, and separate monitoring. It is safer than changing `/predict` in place because existing consumers keep receiving the same v1 contract.
+This keeps legacy LightGBM behavior isolated while allowing the CatBoost candidate to be validated with explicit clients, controlled traffic, and separate monitoring. It is safer than changing `/predict` in place because existing consumers keep receiving the same LightGBM contract.
 
 ## 4. Proposed Endpoint Design
 
 Initial endpoint plan:
 
-- Keep `POST /predict` as Model v1.
+- Keep `POST /predict` on LightGBM.
 - Add `POST /predict/v2` in a future implementation branch.
-- Treat `POST /predict/v2` as an explicit CatBoost Model v2 endpoint.
+- Treat `POST /predict/v2` as an explicit CatBoost endpoint.
 - Consider optional future model-version selection only after review.
 
 Optional model-version selection could look like a request field or query parameter in a later design, but it should not be introduced until the team reviews operational risks, client compatibility, monitoring labels, rollback behavior, and default-version semantics.
 
 ## 5. Artifact Loading Plan
 
-Model v2 runtime artifacts should come from the GitHub Release asset:
+CatBoost candidate runtime artifacts should come from the GitHub Release asset:
 
 - Release tag: `v0.3.0`
 - Asset: `model_v2_catboost_artifacts.zip`
 
-The release asset should be downloaded and extracted into a local or server artifact directory outside Git-tracked source files. The serving process should load only the extracted v2 files from the configured v2 artifact directory.
+The release asset should be downloaded and extracted into a local or server artifact directory outside Git-tracked source files. The serving process should load only the extracted CatBoost files from the configured CatBoost artifact directory.
 
 Expected extracted files:
 
@@ -68,13 +68,13 @@ model_v2_evaluation_report.json
 threshold_v2.json
 ```
 
-Before serving traffic, the artifact directory should pass the Model v2 reproducibility validation flow, including required file checks, feature count checks, threshold checks, metadata checks, evaluation report checks, and joblib load checks.
+Before serving traffic, the artifact directory should pass the CatBoost candidate reproducibility validation flow, including required file checks, feature count checks, threshold checks, metadata checks, evaluation report checks, and joblib load checks.
 
-The future API implementation branch should fail startup or disable `POST /predict/v2` if required v2 artifacts are missing or fail reproducibility validation.
+The future API implementation branch should fail startup or disable `POST /predict/v2` if required CatBoost artifacts are missing or fail reproducibility validation.
 
 ## 6. Feature Transformation Plan
 
-Model v2 inference should use the serialized fitted transformer:
+The proposed CatBoost endpoint used the serialized fitted transformer:
 
 ```text
 feature_transformer_v2.joblib
@@ -82,7 +82,7 @@ feature_transformer_v2.joblib
 
 Prediction-time feature handling should:
 
-- Apply the fitted `FeatureEngineeringV2` transformer loaded from the v2 artifact directory.
+- Apply the fitted `FeatureEngineeringV2` transformer loaded from the CatBoost artifact directory.
 - Load `feature_columns_v2.json` as the ordered runtime feature contract.
 - Reindex or align transformed features to the exact `feature_columns_v2.json` order.
 - Validate that the final prediction matrix has exactly 831 features before prediction.
@@ -92,7 +92,7 @@ The future implementation branch must not change `FeatureEngineeringV2` behavior
 
 ## 7. Threshold Policy
 
-Model v2 should use the threshold stored in:
+The CatBoost candidate should use the threshold stored in:
 
 ```text
 threshold_v2.json
@@ -130,23 +130,23 @@ Response fields:
 - `model_family`: expected to be `catboost`.
 - `feature_count`: expected to be `831`.
 
-The existing `/predict` response contract should remain unchanged for v1.
+The existing `/predict` response contract should remain unchanged for the legacy LightGBM bundle.
 
 ## 9. Testing Plan
 
 Future implementation work should include:
 
-- v1 `/predict` regression tests proving existing behavior is unchanged.
-- v2 artifact loading tests using temporary fake artifacts for normal CI.
-- v2 schema tests for request validation, response shape, and metadata fields.
-- v2 endpoint tests for probability output, threshold application, feature count validation, missing feature behavior, and artifact-load failure behavior.
+- regression tests for the LightGBM `/predict` endpoint.
+- CatBoost artifact loading tests using temporary fake artifacts for normal CI.
+- CatBoost schema tests for request validation, response shape, and metadata fields.
+- CatBoost endpoint tests for probability output, threshold application, feature count validation, missing feature behavior, and artifact-load failure behavior.
 - Separate tests or guarded checks for real release artifacts outside normal lightweight CI.
 
 Normal CI should not require the real 66 MB release asset and should not require PyTorch.
 
 ## 10. Monitoring Plan
 
-Model v2 serving should emit or expose monitoring signals for:
+CatBoost candidate serving should emit or expose monitoring signals for:
 
 - Alert rate: share of predictions where `fraud_prediction` is `1`.
 - Prediction latency: endpoint and model inference latency for `/predict/v2`.
@@ -154,20 +154,20 @@ Model v2 serving should emit or expose monitoring signals for:
 - Error rate: failed requests, artifact loading failures, transformation failures, and prediction failures.
 - Feature validation failures: missing transformed features, wrong feature count, and schema alignment errors.
 
-Monitoring labels should clearly separate v1 `/predict` traffic from v2 `/predict/v2` traffic.
+Monitoring labels should clearly separate LightGBM traffic on `/predict` from CatBoost traffic on the proposed route.
 
 ## 11. Rollback Plan
 
-Rollback should be simple because `/predict` remains on v1.
+Rollback should be simple because `/predict` remains on the legacy LightGBM bundle.
 
 Rollback options:
 
-- Keep `/predict` serving v1 throughout initial Model v2 rollout.
-- Disable `/predict/v2` if Model v2 errors, latency, alert rate, or data quality signals exceed agreed limits.
-- Roll back Model v2 artifacts by switching the configured release tag or extracted artifact directory.
-- Restore a previously validated Model v2 release asset if a newer v2 artifact package fails validation.
+- Keep `/predict` serving the legacy LightGBM bundle throughout initial CatBoost candidate rollout.
+- Disable `/predict/v2` if CatBoost candidate errors, latency, alert rate, or data quality signals exceed agreed limits.
+- Switch the configured release tag or extracted artifact directory to roll back the CatBoost bundle.
+- Restore a previously validated CatBoost candidate release asset if a newer CatBoost artifact package fails validation.
 
-Rollback should not require modifying v1 artifacts or changing the v1 `/predict` path.
+Rollback should not require modifying legacy LightGBM artifacts or changing the LightGBM `/predict` path.
 
 ## 12. Explicit Non-Goals
 
@@ -176,10 +176,10 @@ This branch is documentation-only.
 Non-goals:
 
 - No `/predict` modification.
-- No Model v2 runtime integration.
-- No Model v2 artifact loading in runtime code.
+- No CatBoost candidate runtime integration.
+- Runtime loading of the CatBoost bundle was outside the proposal's scope.
 - No generated artifact commit.
-- No v1 artifact modification.
+- No legacy LightGBM artifact modification.
 - No runtime API behavior change.
 - No `FeatureEngineeringV2` behavior change.
 - No PyTorch requirement for normal CI or API serving.

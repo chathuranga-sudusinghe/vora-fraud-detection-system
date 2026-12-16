@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 
-DEFAULT_MODEL_V2_THRESHOLDS: tuple[float, ...] = tuple(
+DEFAULT_THRESHOLD_GRID: tuple[float, ...] = tuple(
     round(threshold, 2) for threshold in np.arange(0.10, 1.00, 0.10)
 )
 
@@ -24,16 +24,16 @@ THRESHOLD_EVALUATION_COLUMNS: list[str] = [
 ]
 
 
-def evaluate_model_v2_thresholds(
+def evaluate_candidate_thresholds(
     y_true: Iterable[int] | np.ndarray | pd.Series,
     y_proba: Iterable[float] | np.ndarray | pd.Series,
-    thresholds: Iterable[float] = DEFAULT_MODEL_V2_THRESHOLDS,
+    thresholds: Iterable[float] = DEFAULT_THRESHOLD_GRID,
 ) -> pd.DataFrame:
     """
-    Build a threshold comparison table for Model v2 fraud probabilities.
+    Build a threshold comparison table for fraud probabilities.
 
     This utility is intentionally side-effect free. It does not write artifacts,
-    update production thresholds, or change v1 inference behavior.
+    update production thresholds, or change LightGBM inference behavior.
     """
 
     y_true_array, y_proba_array = _validate_threshold_inputs(y_true, y_proba)
@@ -84,9 +84,9 @@ def _validate_threshold_inputs(
     )
 
     if y_true_array.ndim != 1 or y_proba_array.ndim != 1:
-        raise ValueError("Model v2 threshold evaluation expects one-dimensional inputs.")
+        raise ValueError("threshold evaluation expects one-dimensional inputs.")
     if y_true_array.size == 0:
-        raise ValueError("Model v2 threshold evaluation requires non-empty inputs.")
+        raise ValueError("threshold evaluation requires non-empty inputs.")
     if y_true_array.shape[0] != y_proba_array.shape[0]:
         raise ValueError("y_true and y_proba must have the same length.")
     if not np.isin(y_true_array, [0, 1]).all():

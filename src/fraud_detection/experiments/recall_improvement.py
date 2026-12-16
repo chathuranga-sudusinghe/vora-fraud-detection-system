@@ -9,15 +9,15 @@ from fraud_detection.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
     align_categorical_features_for_lightgbm,
-    evaluate_predictions_v2,
+    evaluate_candidate_predictions,
     load_transaction_identity_dataset,
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
 from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
-from fraud_detection.training.train_lightgbm_candidate import train_lightgbm_v2
-from fraud_detection.evaluation.threshold_evaluation import evaluate_model_v2_thresholds
-from fraud_detection.evaluation.threshold_selection import select_model_v2_operating_threshold
+from fraud_detection.training.train_lightgbm_candidate import fit_lightgbm_candidate
+from fraud_detection.evaluation.threshold_evaluation import evaluate_candidate_thresholds
+from fraud_detection.evaluation.threshold_selection import select_candidate_operating_threshold
 
 
 FALSE_NEGATIVE_ANALYSIS_THRESHOLDS: tuple[float, ...] = (0.10, 0.20)
@@ -64,13 +64,13 @@ def summarize_false_negatives(
     return rows
 
 
-def run_model_v2_recall_improvement_experiment(
+def run_recall_improvement_experiment(
     *,
     transaction_path=DEFAULT_TRANSACTION_PATH,
     identity_path=DEFAULT_IDENTITY_PATH,
 ) -> dict[str, Any]:
     """
-    Compare baseline Model v2 with a scale_pos_weight weighted Model v2.
+    Compare the LightGBM baseline with a candidate using scale_pos_weight.
 
     This experiment is non-mutating. It trains candidates in memory and does not
     write model artifacts, threshold files, or production inference changes.
@@ -83,55 +83,55 @@ def run_model_v2_recall_improvement_experiment(
     splits = prepare_time_based_train_val_test_split(merged)
 
     transformer = CatBoostFeatureTransformer()
-    X_train_v2 = transformer.fit_transform(splits["X_train"])
-    X_val_v2 = transformer.transform(splits["X_val"])
-    X_test_v2 = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_v2, X_val_v2, X_test_v2)
+    X_train_transformed = transformer.fit_transform(splits["X_train"])
+    X_val_transformed = transformer.transform(splits["X_val"])
+    X_test_transformed = transformer.transform(splits["X_test"])
+    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_v2.columns
+        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
     ]
-    X_train_v2, X_val_v2, X_test_v2 = align_categorical_features_for_lightgbm(
-        X_train=X_train_v2,
-        X_val=X_val_v2,
-        X_test=X_test_v2,
+    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
+        X_train=X_train_transformed,
+        X_val=X_val_transformed,
+        X_test=X_test_transformed,
         categorical_cols=categorical_cols,
     )
 
     scale_pos_weight = calculate_scale_pos_weight(splits["y_train"])
     baseline = _train_and_evaluate_candidate(
-        candidate_name="baseline_v2",
-        X_train=X_train_v2,
+        candidate_name="lightgbm_baseline",
+        X_train=X_train_transformed,
         y_train=splits["y_train"],
-        X_val=X_val_v2,
+        X_val=X_val_transformed,
         y_val=splits["y_val"],
-        X_test=X_test_v2,
+        X_test=X_test_transformed,
         y_test=splits["y_test"],
         categorical_cols=categorical_cols,
         scale_pos_weight=None,
     )
     weighted = _train_and_evaluate_candidate(
-        candidate_name="weighted_v2_scale_pos_weight",
-        X_train=X_train_v2,
+        candidate_name="lightgbm_scale_pos_weight",
+        X_train=X_train_transformed,
         y_train=splits["y_train"],
-        X_val=X_val_v2,
+        X_val=X_val_transformed,
         y_val=splits["y_val"],
-        X_test=X_test_v2,
+        X_test=X_test_transformed,
         y_test=splits["y_test"],
         categorical_cols=categorical_cols,
         scale_pos_weight=scale_pos_weight,
     )
 
     return {
-        "experiment": "model_v2_recall_improvement",
+        "experiment": "lightgbm_recall_improvement",
         "write_artifacts": False,
         "artifacts_written": False,
         "feature_count": len(transformer.feature_names_),
         "scale_pos_weight": scale_pos_weight,
         "train_fraud_count": int((splits["y_train"] == 1).sum()),
         "train_non_fraud_count": int((splits["y_train"] == 0).sum()),
-        "baseline_v2": baseline,
-        "weighted_v2": weighted,
+        "lightgbm_baseline": baseline,
+        "weighted_lightgbm": weighted,
     }
 
 
@@ -147,7 +147,7 @@ def _train_and_evaluate_candidate(
     categorical_cols: list[str],
     scale_pos_weight: float | None,
 ) -> dict[str, Any]:
-    model, val_proba = train_lightgbm_v2(
+    model, val_proba = fit_lightgbm_candidate(
         X_train=X_train,
         y_train=y_train,
         X_val=X_val,
@@ -156,7 +156,7 @@ def _train_and_evaluate_candidate(
         scale_pos_weight=scale_pos_weight,
     )
     test_proba = model.predict_proba(X_test)[:, 1]
-    threshold_selection = select_model_v2_operating_threshold(
+    threshold_selection = select_candidate_operating_threshold(
         y_true=y_val,
         y_proba=val_proba,
     )
@@ -171,21 +171,21 @@ def _train_and_evaluate_candidate(
             for key, value in threshold_selection.items()
             if key != "threshold_comparison"
         },
-        "validation_metrics": evaluate_predictions_v2(
+        "validation_metrics": evaluate_candidate_predictions(
             y_true=y_val,
             y_proba=val_proba,
             threshold=threshold,
         ),
-        "test_metrics": evaluate_predictions_v2(
+        "test_metrics": evaluate_candidate_predictions(
             y_true=y_test,
             y_proba=test_proba,
             threshold=threshold,
         ),
-        "validation_threshold_comparison": evaluate_model_v2_thresholds(
+        "validation_threshold_comparison": evaluate_candidate_thresholds(
             y_true=y_val,
             y_proba=val_proba,
         ).to_dict(orient="records"),
-        "test_threshold_comparison": evaluate_model_v2_thresholds(
+        "test_threshold_comparison": evaluate_candidate_thresholds(
             y_true=y_test,
             y_proba=test_proba,
         ).to_dict(orient="records"),

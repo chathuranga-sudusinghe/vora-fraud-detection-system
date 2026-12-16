@@ -1,13 +1,13 @@
 from fraud_detection.reports import generate_false_negative_analysis_report as report_script
 
 
-def test_generate_model_v2_false_negative_analysis_report_is_non_artifact_workflow(
+def test_generate_catboost_false_negative_analysis_report_is_non_artifact_workflow(
     tmp_path,
     monkeypatch,
 ):
     monkeypatch.setattr(
         report_script,
-        "run_model_v2_false_negative_analysis",
+        "run_false_negative_analysis",
         _fake_false_negative_summary,
     )
     output_path = tmp_path / "false_negative_report.md"
@@ -20,7 +20,7 @@ def test_generate_model_v2_false_negative_analysis_report_is_non_artifact_workfl
     assert result["threshold"] == 0.20
     assert result["scale_pos_weight"] == 5.0
     report = output_path.read_text(encoding="utf-8")
-    assert "# Model v2 False-Negative Analysis Report" in report
+    assert "# False-Negative Analysis Report" in report
     assert "Selected Policy" in report
     assert "Validation Top False-Negative Groups" in report
     assert "ProductCD" in report

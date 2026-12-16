@@ -12,6 +12,7 @@ from fraud_detection.serving.model_bundles import (
     CATBOOST_BUNDLE_FILES,
     LEGACY_CATBOOST_BUNDLE_FILES,
     LEGACY_MODEL_DIR,
+    configured_model_root,
     is_catboost_model_version,
 )
 
@@ -22,8 +23,14 @@ EXPECTED_THRESHOLD = 0.10
 
 class CatBoostPredictor:
     def __init__(self, artifact_dir: str | Path | None = None):
-        default_dir = CATBOOST_BUNDLE_DIR if CATBOOST_BUNDLE_DIR.exists() else LEGACY_MODEL_DIR
-        self.artifact_dir = Path(artifact_dir) if artifact_dir is not None else default_dir
+        model_root = configured_model_root()
+        self._use_configured_root = artifact_dir is None and model_root is not None
+        if artifact_dir is not None:
+            self.artifact_dir = Path(artifact_dir)
+        elif model_root is not None:
+            self.artifact_dir = model_root / "catboost"
+        else:
+            self.artifact_dir = CATBOOST_BUNDLE_DIR if CATBOOST_BUNDLE_DIR.exists() else LEGACY_MODEL_DIR
         self.model: Any | None = None
         self.feature_engine: Any | None = None
         self.feature_columns: list[str] | None = None
@@ -35,9 +42,9 @@ class CatBoostPredictor:
         self._ensure_loaded()
 
         if self.feature_engine is None or self.model is None:
-            raise RuntimeError("Model v2 artifacts are not loaded")
+            raise RuntimeError("CatBoost artifacts are not loaded")
         if self.feature_columns is None or self.threshold is None or self.metadata is None:
-            raise RuntimeError("Model v2 metadata is not loaded")
+            raise RuntimeError("CatBoost metadata is not loaded")
 
         transformed = self.feature_engine.transform(input_df)
         missing_features = [
@@ -45,16 +52,16 @@ class CatBoostPredictor:
         ]
         if missing_features:
             raise ValueError(
-                "Model v2 transformed features are missing required columns: "
+                "CatBoost transformed features are missing required columns: "
                 f"{missing_features[:10]}"
             )
 
         transformed = transformed.reindex(columns=self.feature_columns)
         if transformed.isnull().any().any():
-            raise ValueError("Model v2 transformed features contain null values")
+            raise ValueError("CatBoost transformed features contain null values")
         if transformed.shape[1] != EXPECTED_FEATURE_COUNT:
             raise ValueError(
-                f"Model v2 requires {EXPECTED_FEATURE_COUNT} features; "
+                f"CatBoost requires {EXPECTED_FEATURE_COUNT} features; "
                 f"found {transformed.shape[1]}"
             )
 
@@ -75,7 +82,7 @@ class CatBoostPredictor:
             return
 
         bundle_files = LEGACY_CATBOOST_BUNDLE_FILES
-        if self.artifact_dir == CATBOOST_BUNDLE_DIR or any(
+        if self._use_configured_root or self.artifact_dir == CATBOOST_BUNDLE_DIR or any(
             (self.artifact_dir / filename).exists() for filename in CATBOOST_BUNDLE_FILES.values()
         ):
             bundle_files = CATBOOST_BUNDLE_FILES
@@ -89,7 +96,7 @@ class CatBoostPredictor:
         ]
         if missing_paths:
             raise FileNotFoundError(
-                f"Missing Model v2 artifact files: {missing_paths}"
+                f"Missing CatBoost artifact files: {missing_paths}"
             )
 
         self.model = _load_joblib_path(artifact_paths["model"])
@@ -103,32 +110,32 @@ class CatBoostPredictor:
 
     def _validate_loaded_artifacts(self, threshold_payload: Any) -> None:
         if not isinstance(self.feature_columns, list):
-            raise ValueError("feature_columns_v2.json must contain a list")
+            raise ValueError("CatBoost feature column file must contain a list")
         if len(self.feature_columns) != EXPECTED_FEATURE_COUNT:
             raise ValueError(
-                f"Model v2 feature_columns_v2.json must contain "
+                f"CatBoost feature column file must contain "
                 f"{EXPECTED_FEATURE_COUNT} features; found {len(self.feature_columns)}"
             )
 
         if not isinstance(self.metadata, dict):
-            raise ValueError("metadata_v2.json must contain an object")
+            raise ValueError("CatBoost metadata must contain an object")
         if not is_catboost_model_version(self.metadata.get("model_version")):
             raise ValueError("CatBoost metadata has an invalid model_version")
         if self.metadata.get("model_family") != EXPECTED_MODEL_FAMILY:
-            raise ValueError("metadata_v2.json model_family must be catboost")
+            raise ValueError("CatBoost metadata model_family must be catboost")
         if self.metadata.get("n_features") != EXPECTED_FEATURE_COUNT:
-            raise ValueError("metadata_v2.json n_features must be 831")
+            raise ValueError("CatBoost metadata n_features must be 831")
 
         if not isinstance(threshold_payload, dict):
-            raise ValueError("threshold_v2.json must contain an object")
+            raise ValueError("CatBoost threshold file must contain an object")
         threshold = threshold_payload.get("threshold")
         if not isinstance(threshold, (int, float)):
-            raise ValueError("threshold_v2.json threshold must be numeric")
+            raise ValueError("CatBoost threshold file threshold must be numeric")
         self.threshold = float(threshold)
         if abs(self.threshold - EXPECTED_THRESHOLD) > 1e-12:
-            raise ValueError("threshold_v2.json threshold must be 0.10")
+            raise ValueError("CatBoost threshold file threshold must be 0.10")
         if abs(float(self.metadata.get("threshold")) - EXPECTED_THRESHOLD) > 1e-12:
-            raise ValueError("metadata_v2.json threshold must be 0.10")
+            raise ValueError("CatBoost metadata threshold must be 0.10")
 
 
 def _load_json(path: Path) -> Any:

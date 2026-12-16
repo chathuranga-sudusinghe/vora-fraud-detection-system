@@ -1,6 +1,5 @@
-feature_engineering_version: feature_engineering_v2
-baseline_model_version: v1
-target_model_version: v2
+feature_engineering_version: catboost_features
+target_model_family: catboost
 target_column: isFraud
 
 id_columns:
@@ -151,8 +150,8 @@ split_strategy:
   prevent_future_data_leakage: true
 
 model_strategy:
-  baseline_model: lightgbm_v1
-  first_v2_model: lightgbm
+  baseline_model: legacy_lightgbm
+  feature_comparison_model: lightgbm
   optional_later_comparisons:
     - xgboost
     - catboost
@@ -160,7 +159,7 @@ model_strategy:
     - linear_regression
   reason_linear_regression_excluded: fraud_detection_is_binary_classification
 
-future_v3_deep_learning:
+future_deep_learning:
   enabled: false
   status: planned_research_extension
   candidate_models:
@@ -169,12 +168,12 @@ future_v3_deep_learning:
     - sequence_lstm_or_transformer
     - tabtransformer_or_ft_transformer
   prerequisites:
-    - stable_feature_engineering_v2
-    - completed_v1_vs_v2_comparison
+    - stable_feature_contract
+    - completed_lightgbm_catboost_comparison
     - frozen_time_based_evaluation_split
     - latency_benchmarking_available
   promotion_rule:
-    - must outperform v1 and v2 on business-relevant fraud metrics
+    - must outperform the LightGBM and CatBoost baselines on business-relevant fraud metrics
     - must pass latency and deployment feasibility review
 
 evaluation_metrics:
@@ -191,19 +190,19 @@ evaluation_metrics:
   - latency_p99
 
 artifact_names:
-  model: model_artifacts/fraud_lgbm_v2.joblib
-  transformer: model_artifacts/feature_transformer_v2.joblib
-  feature_columns: model_artifacts/feature_columns_v2.json
-  metadata: model_artifacts/metadata_v2.json
-  threshold: model_artifacts/threshold_v2.json
-  run_manifest_pattern: artifacts/runs/training_v2_<timestamp>/manifest.json
+  model: model.joblib
+  transformer: feature_transformer.joblib
+  feature_columns: feature_columns.json
+  metadata: metadata.json
+  threshold: threshold.json
+  evaluation_report: evaluation_report.json
 
 api_integration:
-  keep_predict_on_v1: true
+  keep_predict_on_lightgbm: true
   prediction_route: /predict/catboost
-  load_v2_artifacts_separately: true
+  bundle_dir: artifacts/models/catboost
   explicit_model_version_selection: true
-  replace_v1_by_default: false
+  replace_lightgbm_by_default: false
 
 tests_required:
   - feature_contract_count_order_and_duplicates
@@ -211,8 +210,8 @@ tests_required:
   - model_feature_count_matches_contract
   - artifact_loading
   - prediction_shape_and_probability_range
-  - v1_predict_regression
-  - v2_api_route_after_integration
-  - v1_vs_v2_comparison_report
+  - lightgbm_predict_regression
+  - catboost_prediction_route
+  - lightgbm_catboost_comparison_report
   - leakage_guardrails
   - benchmark_compatibility

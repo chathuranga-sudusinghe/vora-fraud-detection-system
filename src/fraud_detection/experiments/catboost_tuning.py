@@ -17,14 +17,14 @@ from fraud_detection.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
     align_categorical_features_for_lightgbm,
-    evaluate_predictions_v2,
+    evaluate_candidate_predictions,
     load_transaction_identity_dataset,
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
 from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
-from fraud_detection.training.train_lightgbm_candidate import train_lightgbm_v2
-from fraud_detection.evaluation.threshold_evaluation import evaluate_model_v2_thresholds
+from fraud_detection.training.train_lightgbm_candidate import fit_lightgbm_candidate
+from fraud_detection.evaluation.threshold_evaluation import evaluate_candidate_thresholds
 
 
 def get_catboost_availability() -> dict[str, Any]:
@@ -98,13 +98,13 @@ def select_best_catboost_policy(
     )
 
 
-def run_model_v2_catboost_tuning_experiment(
+def run_catboost_tuning_experiment(
     *,
     transaction_path=DEFAULT_TRANSACTION_PATH,
     identity_path=DEFAULT_IDENTITY_PATH,
 ) -> dict[str, Any]:
     """
-    Tune CatBoost candidates under the Model v2 feature pipeline.
+    Tune candidates using the CatBoost feature pipeline.
 
     This experiment is non-mutating. It does not write artifacts, update
     thresholds, promote models, or change production inference behavior.
@@ -117,27 +117,27 @@ def run_model_v2_catboost_tuning_experiment(
     splits = prepare_time_based_train_val_test_split(merged)
 
     transformer = CatBoostFeatureTransformer()
-    X_train_v2 = transformer.fit_transform(splits["X_train"])
-    X_val_v2 = transformer.transform(splits["X_val"])
-    X_test_v2 = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_v2, X_val_v2, X_test_v2)
+    X_train_transformed = transformer.fit_transform(splits["X_train"])
+    X_val_transformed = transformer.transform(splits["X_val"])
+    X_test_transformed = transformer.transform(splits["X_test"])
+    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_v2.columns
+        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
     ]
-    X_train_v2, X_val_v2, X_test_v2 = align_categorical_features_for_lightgbm(
-        X_train=X_train_v2,
-        X_val=X_val_v2,
-        X_test=X_test_v2,
+    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
+        X_train=X_train_transformed,
+        X_val=X_val_transformed,
+        X_test=X_test_transformed,
         categorical_cols=categorical_cols,
     )
 
     benchmark = _train_lightgbm_benchmark(
-        X_train=X_train_v2,
+        X_train=X_train_transformed,
         y_train=splits["y_train"],
-        X_val=X_val_v2,
+        X_val=X_val_transformed,
         y_val=splits["y_val"],
-        X_test=X_test_v2,
+        X_test=X_test_transformed,
         y_test=splits["y_test"],
         categorical_cols=categorical_cols,
     )
@@ -146,11 +146,11 @@ def run_model_v2_catboost_tuning_experiment(
         _train_or_skip_catboost_candidate(
             availability=availability,
             candidate_config=candidate_config,
-            X_train=X_train_v2,
+            X_train=X_train_transformed,
             y_train=splits["y_train"],
-            X_val=X_val_v2,
+            X_val=X_val_transformed,
             y_val=splits["y_val"],
-            X_test=X_test_v2,
+            X_test=X_test_transformed,
             y_test=splits["y_test"],
             categorical_cols=categorical_cols,
         )
@@ -160,7 +160,7 @@ def run_model_v2_catboost_tuning_experiment(
     best_catboost_policy = select_best_catboost_policy(policy_rows)
 
     return {
-        "experiment": "model_v2_catboost_tuning",
+        "experiment": "catboost_tuning",
         "write_artifacts": False,
         "artifacts_written": False,
         "max_alert_rate": MODEL_FAMILY_MAX_ALERT_RATE,
@@ -183,7 +183,7 @@ def _train_lightgbm_benchmark(
     y_test: pd.Series,
     categorical_cols: list[str],
 ) -> dict[str, Any]:
-    model, val_proba = train_lightgbm_v2(
+    model, val_proba = fit_lightgbm_candidate(
         X_train=X_train,
         y_train=y_train,
         X_val=X_val,
@@ -197,12 +197,12 @@ def _train_lightgbm_benchmark(
         "model_family": "lightgbm",
         "scale_pos_weight": LIGHTGBM_POLICY_SCALE_POS_WEIGHT,
         "threshold": LIGHTGBM_POLICY_THRESHOLD,
-        "validation_metrics": evaluate_predictions_v2(
+        "validation_metrics": evaluate_candidate_predictions(
             y_true=y_val,
             y_proba=val_proba,
             threshold=LIGHTGBM_POLICY_THRESHOLD,
         ),
-        "test_metrics": evaluate_predictions_v2(
+        "test_metrics": evaluate_candidate_predictions(
             y_true=y_test,
             y_proba=test_proba,
             threshold=LIGHTGBM_POLICY_THRESHOLD,
@@ -334,7 +334,7 @@ def _build_catboost_candidate_result(
     y_test: pd.Series,
     test_proba: Any,
 ) -> dict[str, Any]:
-    validation_threshold_comparison = evaluate_model_v2_thresholds(
+    validation_threshold_comparison = evaluate_candidate_thresholds(
         y_true=y_val,
         y_proba=np.asarray(val_proba),
     ).to_dict(orient="records")
@@ -356,18 +356,18 @@ def _build_catboost_candidate_result(
         "execution_device": execution_device,
         "params": params,
         "selected_threshold": selected_threshold,
-        "validation_metrics": evaluate_predictions_v2(
+        "validation_metrics": evaluate_candidate_predictions(
             y_true=y_val,
             y_proba=val_proba,
             threshold=selected_threshold,
         ),
-        "test_metrics": evaluate_predictions_v2(
+        "test_metrics": evaluate_candidate_predictions(
             y_true=y_test,
             y_proba=test_proba,
             threshold=selected_threshold,
         ),
         "validation_threshold_comparison": validation_threshold_comparison,
-        "test_threshold_comparison": evaluate_model_v2_thresholds(
+        "test_threshold_comparison": evaluate_candidate_thresholds(
             y_true=y_test,
             y_proba=np.asarray(test_proba),
         ).to_dict(orient="records"),

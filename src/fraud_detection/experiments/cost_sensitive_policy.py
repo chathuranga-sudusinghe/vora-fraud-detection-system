@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from fraud_detection.experiments.controlled_weight_search import (
-    run_model_v2_controlled_weight_search_experiment,
+    run_controlled_weight_search_experiment,
 )
 
 
@@ -106,7 +106,7 @@ def evaluate_cost_sensitive_policies(
     return evaluations
 
 
-def run_model_v2_cost_sensitive_policy_experiment() -> dict[str, Any]:
+def run_cost_sensitive_policy_experiment() -> dict[str, Any]:
     """
     Run the controlled weight search and select cost-sensitive operating policies.
 
@@ -114,14 +114,14 @@ def run_model_v2_cost_sensitive_policy_experiment() -> dict[str, Any]:
     thresholds, promote models, or change production inference behavior.
     """
 
-    controlled_search = run_model_v2_controlled_weight_search_experiment(
+    controlled_search = run_controlled_weight_search_experiment(
         candidate_weights=[1.0, 3.0, 5.0, 5.2378, 10.0],
     )
     policy_rows = build_cost_sensitive_policy_rows(controlled_search["candidates"])
     policy_evaluations = evaluate_cost_sensitive_policies(policy_rows)
 
     return {
-        "experiment": "model_v2_cost_sensitive_policy",
+        "experiment": "cost_sensitive_policy",
         "write_artifacts": False,
         "artifacts_written": False,
         "candidate_weights": controlled_search["candidate_weights"],

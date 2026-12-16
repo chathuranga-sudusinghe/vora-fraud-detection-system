@@ -12,11 +12,11 @@
 # way as training data.
 # ------------------------------------------------------------
 
-from pathlib import Path
 import pandas as pd
 import joblib
 
 from fraud_detection.paths import workspace_root
+from fraud_detection.serving.model_bundles import lightgbm_bundle_paths
 
 # ------------------------------------------------------------
 # Directory configuration
@@ -25,9 +25,10 @@ PROJECT_ROOT = workspace_root()
 
 PROCESSED_DIR = PROJECT_ROOT / "lakehouse" / "processed"
 CURATED_DIR = PROJECT_ROOT / "lakehouse" / "curated"
-ARTIFACTS_DIR = PROJECT_ROOT / "model_artifacts"
 
 def main():
+    transformer_path = lightgbm_bundle_paths(PROJECT_ROOT)["transformer"]
+
     # ------------------------------------------------------------
     # Load processed dataset
     # ------------------------------------------------------------
@@ -38,7 +39,7 @@ def main():
     # Load trained feature transformer
     # ------------------------------------------------------------
     print("Loading fitted feature transformer...")
-    fe_engine = joblib.load(ARTIFACTS_DIR / "feature_transformer_v1.joblib")
+    fe_engine = joblib.load(transformer_path)
 
     # ------------------------------------------------------------
     # Apply transformation (IMPORTANT: transform only)

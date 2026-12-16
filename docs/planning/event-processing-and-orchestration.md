@@ -1,10 +1,10 @@
 # Event processing and orchestration plan
 
-Target release: Vora Fraud Detection System `v1.0.0`. Parent tracker: [#88](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-ml-system/issues/88). Status: implementation plan.
+Target release: Vora Fraud Detection System `v1.0.0`. Parent tracker: [#88](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/88). Status: implementation plan.
 
 ## Existing baseline
 
-The current Compose stack starts FastAPI, Kafka, and Kafka UI. The streaming consumer forwards events to the prediction API and enables automatic offset commits. Reliable end-to-end delivery and queue persistence still need verification. The repository has batch-scoring and retraining DAG definitions. The current Compose stack has no Airflow services or Airflow metadata database. See [local development](../operations/local-development.md).
+The default Compose stack starts FastAPI. The optional `integration` profile starts Kafka and Kafka UI. The existing streaming consumer forwards events to the prediction API and enables automatic offset commits. Reliable end-to-end delivery and queue persistence still need verification. The repository has a batch-scoring DAG, and the legacy scheduled retraining DAG is disabled. Airflow services and metadata storage belong to the v1.0.0 implementation. See [local development](../operations/local-development.md).
 
 ## Kafka scoring
 

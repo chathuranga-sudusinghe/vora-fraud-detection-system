@@ -1,13 +1,13 @@
 from fraud_detection.reports import generate_catboost_tuning_report as report_script
 
 
-def test_generate_model_v2_catboost_tuning_report_is_non_artifact_workflow(
+def test_generate_catboost_catboost_tuning_report_is_non_artifact_workflow(
     tmp_path,
     monkeypatch,
 ):
     monkeypatch.setattr(
         report_script,
-        "run_model_v2_catboost_tuning_experiment",
+        "run_catboost_tuning_experiment",
         _fake_catboost_tuning_summary,
     )
     output_path = tmp_path / "catboost_tuning.md"
@@ -19,7 +19,7 @@ def test_generate_model_v2_catboost_tuning_report_is_non_artifact_workflow(
     assert result["artifacts_written"] is False
     assert result["best_catboost_policy"]["candidate"] == "catboost_default"
     report = output_path.read_text(encoding="utf-8")
-    assert "# Model v2 CatBoost Tuning Report" in report
+    assert "# CatBoost Tuning Report" in report
     assert "LightGBM Benchmark" in report
     assert "CatBoost Candidate Summary" in report
     assert "catboost_default" in report

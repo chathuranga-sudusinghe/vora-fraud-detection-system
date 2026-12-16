@@ -1,3 +1,4 @@
+# Reference configuration. Compose and FDS_MODEL_ROOT configure the running API.
 api:
   host: 0.0.0.0
   port: 8000
@@ -5,5 +6,5 @@ api:
   log_level: INFO
 
 model:
-  model_path: artifacts/models/fraud_lgbm_v1.joblib
-  threshold_path: artifacts/models/threshold.json
+  model_path: artifacts/models/lightgbm/model.joblib
+  threshold_path: artifacts/models/lightgbm/threshold.json

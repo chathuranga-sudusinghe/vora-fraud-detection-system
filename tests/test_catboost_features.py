@@ -224,7 +224,7 @@ def test_build_output_refactor_preserves_legacy_columns_values_and_frequency_ord
     new_data["card1"] = [9999, 1111, 2222]
     new_data["P_emaildomain"] = ["new.example", "gmail.com", None]
 
-    legacy_transformer = LegacyBuildOutputFeatureEngineeringV2()
+    legacy_transformer = LegacyBuildOutputTransformer()
     optimized_transformer = CatBoostFeatureTransformer()
 
     legacy_train = legacy_transformer.fit_transform(train)
@@ -361,7 +361,7 @@ def frequency_column_positions(frame: pd.DataFrame) -> list[tuple[str, int]]:
     ]
 
 
-class LegacyBuildOutputFeatureEngineeringV2(CatBoostFeatureTransformer):
+class LegacyBuildOutputTransformer(CatBoostFeatureTransformer):
     def _build_output(self, X: pd.DataFrame) -> pd.DataFrame:
         model_columns = [
             col

@@ -1,34 +1,86 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from fraud_detection.serving.model_bundles import CATBOOST_BUNDLE_FILES
 from fraud_detection.bundles import create_catboost_bundle as artifact_script
+from fraud_detection.serving.model_bundles import CATBOOST_BUNDLE_FILES
 
 
 def test_cli_routes_bundle_to_selected_directory(monkeypatch, tmp_path):
-    output_dir = tmp_path / "bundle"
+    monkeypatch.setattr(artifact_script, "PROJECT_ROOT", tmp_path)
+    output_dir = tmp_path / "tmp" / "bundle"
     monkeypatch.setattr(
         sys,
         "argv",
-        ["create_catboost_bundle.py", "--write-artifacts", "--output-dir", str(output_dir)],
+        [
+            "create_catboost_bundle.py",
+            "--device",
+            "GPU",
+            "--confirm-test-evaluation",
+            "--write-artifacts",
+            "--output-dir",
+            str(output_dir),
+        ],
     )
 
-    def fake_create_bundle(*, artifact_paths, write_artifacts, overwrite_v2):
+    def fake_create_bundle(*, artifact_paths, write_artifacts, overwrite_existing, device):
         assert artifact_paths == {
-            name: output_dir / filename for name, filename in CATBOOST_BUNDLE_FILES.items()
+            name: output_dir / filename
+            for name, filename in CATBOOST_BUNDLE_FILES.items()
         }
-        artifact_script.validate_catboost_v2_artifact_paths(
-            artifact_paths, write_artifacts=write_artifacts, overwrite_v2=overwrite_v2
+        artifact_script.validate_catboost_bundle_paths(
+            artifact_paths, write_artifacts=write_artifacts, overwrite_existing=overwrite_existing
         )
         assert write_artifacts is True
-        assert overwrite_v2 is False
+        assert overwrite_existing is False
+        assert device == "GPU"
         return {}
 
     monkeypatch.setattr(artifact_script, "create_catboost_bundle", fake_create_bundle)
     assert artifact_script.main() == 0
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--device", "GPU", "--output-dir", "tmp/candidate"],
+        ["--device", "GPU", "--confirm-test-evaluation", "--write-artifacts"],
+        ["--confirm-test-evaluation", "--output-dir", "tmp/candidate"],
+        [
+            "--device",
+            "CPU",
+            "--confirm-test-evaluation",
+            "--write-artifacts",
+            "--output-dir",
+            "artifacts/candidate",
+        ],
+    ],
+)
+def test_cli_rejects_missing_run_requirements(monkeypatch, args):
+    monkeypatch.setattr(sys, "argv", ["create_catboost_bundle.py", *args])
+    monkeypatch.setattr(
+        artifact_script,
+        "create_catboost_bundle",
+        lambda **_: pytest.fail("Unexpected training"),
+    )
+    with pytest.raises(SystemExit) as error:
+        artifact_script.main()
+    assert error.value.code == 2
+
+
+def test_writer_rejects_serving_destination(monkeypatch):
+    monkeypatch.setattr(
+        artifact_script,
+        "load_transaction_identity_dataset",
+        lambda **_: pytest.fail("Unexpected data load"),
+    )
+    with pytest.raises(ValueError, match="outside serving directories"):
+        artifact_script.create_catboost_bundle(
+            artifact_paths=artifact_script.CATBOOST_ARTIFACT_PATHS,
+            write_artifacts=True,
+        )
 
 
 def test_catboost_artifact_creation_dry_run_does_not_write(monkeypatch, tmp_path):
@@ -38,7 +90,7 @@ def test_catboost_artifact_creation_dry_run_does_not_write(monkeypatch, tmp_path
     def fail_write(*args, **kwargs):
         raise AssertionError("dry-run must not write artifacts")
 
-    monkeypatch.setattr(artifact_script, "write_catboost_v2_artifacts", fail_write)
+    monkeypatch.setattr(artifact_script, "write_catboost_bundle", fail_write)
 
     summary = artifact_script.create_catboost_bundle(
         artifact_paths=artifact_paths,
@@ -47,55 +99,55 @@ def test_catboost_artifact_creation_dry_run_does_not_write(monkeypatch, tmp_path
 
     assert summary["would_write_artifacts"] is False
     assert summary["artifacts_written"] is False
-    assert summary["feature_count"] == artifact_script.EXPECTED_MODEL_V2_FEATURE_COUNT
-    assert summary["threshold"] == artifact_script.CATBOOST_V2_THRESHOLD
+    assert summary["feature_count"] == artifact_script.EXPECTED_CATBOOST_FEATURE_COUNT
+    assert summary["threshold"] == artifact_script.CATBOOST_BUNDLE_THRESHOLD
     assert not any(path.exists() for path in artifact_paths.values())
 
 
-def test_catboost_artifact_creation_rejects_existing_v2_without_overwrite(tmp_path):
+def test_catboost_artifact_creation_rejects_existing_catboost_without_overwrite(tmp_path):
     artifact_paths = make_temp_artifact_paths(tmp_path)
     artifact_paths["threshold"].write_text("{}", encoding="utf-8")
 
-    with pytest.raises(FileExistsError, match="--overwrite-v2"):
-        artifact_script.validate_catboost_v2_artifact_paths(
+    with pytest.raises(FileExistsError, match="choose a new output directory"):
+        artifact_script.validate_catboost_bundle_paths(
             artifact_paths,
             write_artifacts=True,
-            overwrite_v2=False,
+            overwrite_existing=False,
         )
 
 
-def test_catboost_artifact_creation_allows_existing_v2_with_overwrite(tmp_path):
+def test_catboost_artifact_creation_allows_existing_catboost_with_overwrite(tmp_path):
     artifact_paths = make_temp_artifact_paths(tmp_path)
     artifact_paths["threshold"].write_text("{}", encoding="utf-8")
 
-    artifact_script.validate_catboost_v2_artifact_paths(
+    artifact_script.validate_catboost_bundle_paths(
         artifact_paths,
         write_artifacts=True,
-        overwrite_v2=True,
+        overwrite_existing=True,
     )
 
 
-def test_catboost_artifact_creation_rejects_v1_artifact_names(tmp_path):
+def test_catboost_artifact_creation_rejects_legacy_lightgbm_artifact_names(tmp_path):
     artifact_paths = make_temp_artifact_paths(tmp_path)
     artifact_paths["model"] = tmp_path / "fraud_lgbm_v1.joblib"
 
-    with pytest.raises(ValueError, match="v1 artifacts"):
-        artifact_script.validate_catboost_v2_artifact_paths(
+    with pytest.raises(ValueError, match="legacy LightGBM artifacts"):
+        artifact_script.validate_catboost_bundle_paths(
             artifact_paths,
             write_artifacts=False,
-            overwrite_v2=False,
+            overwrite_existing=False,
         )
 
 
-def test_catboost_artifact_creation_rejects_non_v2_artifact_names(tmp_path):
+def test_catboost_artifact_creation_rejects_non_catboost_artifact_names(tmp_path):
     artifact_paths = make_temp_artifact_paths(tmp_path)
     artifact_paths["model"] = tmp_path / "fraud_catboost.joblib"
 
-    with pytest.raises(ValueError, match="v2-specific"):
-        artifact_script.validate_catboost_v2_artifact_paths(
+    with pytest.raises(ValueError, match="legacy CatBoost filenames"):
+        artifact_script.validate_catboost_bundle_paths(
             artifact_paths,
             write_artifacts=False,
-            overwrite_v2=False,
+            overwrite_existing=False,
         )
 
 
@@ -124,7 +176,7 @@ def test_catboost_artifact_creation_rejects_wrong_feature_count(
         )
 
 
-def test_catboost_artifact_creation_writes_only_explicit_temp_v2_artifacts(
+def test_catboost_artifact_creation_writes_only_explicit_temp_catboost_artifacts(
     monkeypatch,
     tmp_path,
 ):
@@ -134,11 +186,11 @@ def test_catboost_artifact_creation_writes_only_explicit_temp_v2_artifacts(
     summary = artifact_script.create_catboost_bundle(
         artifact_paths=artifact_paths,
         write_artifacts=True,
-        overwrite_v2=False,
+        overwrite_existing=False,
     )
 
     assert summary["artifacts_written"] is True
-    assert set(path.name for path in artifact_paths.values()) == {
+    assert {path.name for path in artifact_paths.values()} == {
         "fraud_catboost_v2.joblib",
         "feature_transformer_v2.joblib",
         "feature_columns_v2.json",
@@ -195,9 +247,8 @@ def synthetic_splits():
 
 
 class FakeTransformer:
-    categorical_columns_ = []
-
     def __init__(self, feature_count):
+        self.categorical_columns_ = []
         self.feature_names_ = [f"feature_{idx}" for idx in range(feature_count)]
 
     def fit_transform(self, X):

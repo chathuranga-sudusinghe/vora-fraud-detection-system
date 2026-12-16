@@ -12,13 +12,12 @@ Handles artifact loading, schema-safe transformation,
 and prediction workflow.
 """
 
-import os
 import json
 import logging
 import joblib
 import pandas as pd
 
-ARTIFACT_DIR = "model_artifacts"
+from fraud_detection.serving.model_bundles import lightgbm_bundle_paths
 
 logging.basicConfig(
     level=logging.INFO,
@@ -32,12 +31,13 @@ def load_artifacts():
     Load trained model, feature transformer, and threshold.
     """
 
-    model_path = os.path.join(ARTIFACT_DIR, "fraud_lgbm_v1.joblib")
-    transformer_path = os.path.join(ARTIFACT_DIR, "feature_transformer_v1.joblib")
-    threshold_path = os.path.join(ARTIFACT_DIR, "threshold_v1.json")
+    paths = lightgbm_bundle_paths()
+    model_path = paths["model"]
+    transformer_path = paths["transformer"]
+    threshold_path = paths["threshold"]
 
     for path in [model_path, transformer_path, threshold_path]:
-        if not os.path.exists(path):
+        if not path.is_file():
             raise FileNotFoundError(f"Missing artifact: {path}")
 
     logger.info("Loading model artifacts...")

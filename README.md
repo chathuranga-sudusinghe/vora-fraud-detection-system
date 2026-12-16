@@ -21,7 +21,9 @@ Vora Fraud Detection System is a transaction fraud-scoring project by Chathurang
 
 ## Overview
 
-The planned workflow helps an analyst decide which transactions to review when the team can investigate only a fixed number in a given window. FastAPI accepts transactions into Kafka. A scoring worker saves results in PostgreSQL, where clients can retrieve them through FastAPI. Airflow ranks eligible scored transactions when each review window closes. The frontend will show the queue, model identity, budget, and selected and deferred counts.
+The `v0.5.0` target establishes a rollback baseline using the `v0.4.0` training methodology. The work covers the repository layout, model bundle creation and verification, and a scoring and recovery check for the selected bundles. See [#99](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/99) and the [rollback evidence](docs/evidence/legacy-rollback-baseline.md).
+
+The planned `v1.0.0` workflow helps an analyst decide which transactions to review within a fixed capacity. FastAPI will accept transactions into Kafka, a worker will save results in PostgreSQL, and Airflow will rank eligible scored transactions when each window closes. The frontend will show the queue, model identity, budget, and selected and deferred counts.
 
 | State | Evidence |
 | --- | --- |
@@ -35,7 +37,7 @@ The planned workflow helps an analyst decide which transactions to review when t
 
 - **Prediction serving.** FastAPI serves LightGBM at `POST /predict` and CatBoost at `POST /predict/catboost`. The [API contract](docs/interfaces/prediction-api.md) describes their request and response formats.
 - **ML and data.** The [ML pipeline](docs/architecture/ml-pipeline.md) and [data lakehouse](docs/architecture/data-lakehouse.md) cover feature processing, model experiments, and batch scoring.
-- **Local integration.** Docker Compose defines the API and a local Kafka stack. The repository contains a Kafka consumer and Airflow DAG definitions for offline workflows.
+- **Local development.** Docker Compose starts the standalone scoring API by default. The optional `integration` profile starts the local Kafka broker and UI for future integration work.
 - **Monitoring.** FastAPI exposes `/health` and Prometheus metrics. The [monitoring and rollback guide](docs/operations/monitoring-and-rollback.md) covers model-labelled metrics and the Grafana dashboard definition.
 
 ## Architecture
@@ -93,16 +95,16 @@ The [test suite](tests/) includes API, feature and artifact contract, model work
 | `tests/`, `notebooks/` | Python verification and historical research exploration |
 | `docs/` | Architecture, API contracts, operations, evidence, and release plans |
 
-The [repository layout and migration map](docs/architecture/repository-layout.md) tracks completed documentation moves and proposed application moves.
+The [repository layout and migration map](docs/architecture/repository-layout.md) records the `src/` migration and the remaining cutover checks.
 
 ## Local setup
 
 For Python development in WSL, follow the [Python 3.12 and uv setup](docs/operations/local-development.md#local-python-environment).
 
-Prepare the model bundle for the endpoint you intend to use, then start the stack from the repository root. The local guide documents the serving bundle locations and Compose mounts. [Artifact availability](docs/operations/local-development.md#artifact-availability)
+Prepare the LightGBM bundle required at API startup and the CatBoost bundle if using its route. Then start the standalone API from the repository root. [Artifact availability](docs/operations/local-development.md#artifact-availability)
 
 ```bash
-docker compose up --build
+docker compose up --build api
 ```
 
 In a second terminal, check the service response:
@@ -121,13 +123,13 @@ Open the [local interactive API docs](http://localhost:8000/docs) for request ex
 
 ## Roadmap
 
-1. Confirm the baseline and complete the folder and dependency migrations.
+1. Verify the `v0.5.0` bundles and record the rollback rehearsal and acceptance.
 2. Compare LightGBM and CatBoost at the approved review budget, then verify the scoring and queue APIs.
 3. Verify Kafka event scoring and Airflow orchestration with fresh PostgreSQL metadata storage. See the [integration plan](docs/planning/event-processing-and-orchestration.md).
 4. Build the frontend against the accepted contract and validate the integrated workflow.
 5. Complete the credential, rights, publication and release checks before the Owner-approved stable release.
 
-Follow the [MVP plan](docs/planning/mvp-plan.md) and [planning issue #88](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-ml-system/issues/88).
+Follow the [MVP plan](docs/planning/mvp-plan.md) and [planning issue #88](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/88).
 
 ## Engineering and Governance
 

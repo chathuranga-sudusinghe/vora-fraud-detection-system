@@ -9,7 +9,7 @@ from fraud_detection.paths import workspace_root
 PROJECT_ROOT = workspace_root()
 
 from fraud_detection.experiments.catboost_tuning import (
-    run_model_v2_catboost_tuning_experiment,
+    run_catboost_tuning_experiment,
 )
 
 
@@ -48,7 +48,7 @@ def generate_catboost_tuning_report(
     *,
     output_path: Path = DEFAULT_REPORT_PATH,
 ) -> dict[str, Any]:
-    summary = run_model_v2_catboost_tuning_experiment()
+    summary = run_catboost_tuning_experiment()
     report = build_catboost_tuning_markdown(summary)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding="utf-8")
@@ -62,21 +62,21 @@ def generate_catboost_tuning_report(
 def build_catboost_tuning_markdown(summary: dict[str, Any]) -> str:
     return "\n".join(
         [
-            "# Model v2 CatBoost Tuning Report",
+            "# CatBoost Tuning Report",
             "",
             "## Purpose",
             "",
             "This report evaluates controlled CatBoost configurations under the "
-            "same Model v2 data flow and alert-rate constraint as the current "
+            "same data flow and alert-rate constraint as the current "
             "LightGBM benchmark.",
             "",
             "## Safety Scope",
             "",
             "- `/predict` remains unchanged.",
-            "- v1 artifacts remain unchanged.",
-            "- v2 artifacts are not written.",
+            "- legacy LightGBM artifacts remain unchanged.",
+            "- candidate artifacts are not written.",
             "- Production threshold files are not modified.",
-            "- Model v2 is not promoted by this experiment.",
+            "- The candidate model is not promoted by this experiment.",
             "- `src/fraud_detection/training/train_lightgbm.py` remains unchanged.",
             "",
             "## LightGBM Benchmark",
@@ -194,7 +194,7 @@ def _format(value: Any) -> str:
 
 def main() -> int:
     result = generate_catboost_tuning_report()
-    print(f"Model v2 CatBoost tuning report written to {result['output_path']}.")
+    print(f"CatBoost tuning report written to {result['output_path']}.")
     return 0
 
 

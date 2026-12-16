@@ -7,7 +7,7 @@ def test_generate_deep_learning_baseline_report_handles_trained_summary(
 ):
     monkeypatch.setattr(
         report_script,
-        "run_model_v2_deep_learning_baseline",
+        "run_deep_learning_baseline",
         _fake_trained_summary,
     )
     output_path = tmp_path / "deep_learning_report.md"
@@ -19,7 +19,7 @@ def test_generate_deep_learning_baseline_report_handles_trained_summary(
     assert result["artifacts_written"] is False
     assert result["status"] == "trained"
     report = output_path.read_text(encoding="utf-8")
-    assert "# Model v2 Deep Learning Baseline Report" in report
+    assert "# Deep Learning Baseline Report" in report
     assert "CatBoost Validated Baseline" in report
     assert "Neural Baseline Metrics" in report
     assert "catboost_remains_benchmark" in report
@@ -31,7 +31,7 @@ def test_generate_deep_learning_baseline_report_handles_skipped_summary(
 ):
     monkeypatch.setattr(
         report_script,
-        "run_model_v2_deep_learning_baseline",
+        "run_deep_learning_baseline",
         _fake_skipped_summary,
     )
     output_path = tmp_path / "deep_learning_skipped.md"

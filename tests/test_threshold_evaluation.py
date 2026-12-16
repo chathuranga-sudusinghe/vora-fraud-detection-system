@@ -2,28 +2,28 @@ import pandas as pd
 import pytest
 
 from fraud_detection.evaluation.threshold_evaluation import (
-    DEFAULT_MODEL_V2_THRESHOLDS,
+    DEFAULT_THRESHOLD_GRID,
     THRESHOLD_EVALUATION_COLUMNS,
-    evaluate_model_v2_thresholds,
+    evaluate_candidate_thresholds,
 )
 
 
-def test_evaluate_model_v2_thresholds_returns_default_threshold_table():
+def test_evaluate_candidate_thresholds_returns_default_threshold_table():
     y_true = pd.Series([0, 1, 1, 0])
     y_proba = pd.Series([0.05, 0.20, 0.80, 0.70])
 
-    table = evaluate_model_v2_thresholds(y_true, y_proba)
+    table = evaluate_candidate_thresholds(y_true, y_proba)
 
     assert list(table.columns) == THRESHOLD_EVALUATION_COLUMNS
-    assert table["threshold"].tolist() == list(DEFAULT_MODEL_V2_THRESHOLDS)
+    assert table["threshold"].tolist() == list(DEFAULT_THRESHOLD_GRID)
     assert len(table) == 9
 
 
-def test_evaluate_model_v2_thresholds_calculates_confusion_counts():
+def test_evaluate_candidate_thresholds_calculates_confusion_counts():
     y_true = [0, 1, 1, 0]
     y_proba = [0.05, 0.20, 0.80, 0.70]
 
-    table = evaluate_model_v2_thresholds(y_true, y_proba, thresholds=[0.5])
+    table = evaluate_candidate_thresholds(y_true, y_proba, thresholds=[0.5])
     row = table.iloc[0]
 
     assert row["threshold"] == 0.5
@@ -33,11 +33,11 @@ def test_evaluate_model_v2_thresholds_calculates_confusion_counts():
     assert row["false_negatives"] == 1
 
 
-def test_evaluate_model_v2_thresholds_calculates_precision_recall_alert_rate():
+def test_evaluate_candidate_thresholds_calculates_precision_recall_alert_rate():
     y_true = [0, 1, 1, 0]
     y_proba = [0.05, 0.20, 0.80, 0.70]
 
-    table = evaluate_model_v2_thresholds(y_true, y_proba, thresholds=[0.5])
+    table = evaluate_candidate_thresholds(y_true, y_proba, thresholds=[0.5])
     row = table.iloc[0]
 
     assert row["precision"] == 0.5
@@ -47,11 +47,11 @@ def test_evaluate_model_v2_thresholds_calculates_precision_recall_alert_rate():
     assert row["alert_rate"] == 0.5
 
 
-def test_evaluate_model_v2_thresholds_shows_threshold_tradeoff():
+def test_evaluate_candidate_thresholds_shows_threshold_tradeoff():
     y_true = [0, 1, 1, 0]
     y_proba = [0.05, 0.20, 0.80, 0.70]
 
-    table = evaluate_model_v2_thresholds(y_true, y_proba, thresholds=[0.1, 0.9])
+    table = evaluate_candidate_thresholds(y_true, y_proba, thresholds=[0.1, 0.9])
     low_threshold = table[table["threshold"] == 0.1].iloc[0]
     high_threshold = table[table["threshold"] == 0.9].iloc[0]
 
@@ -59,21 +59,21 @@ def test_evaluate_model_v2_thresholds_shows_threshold_tradeoff():
     assert low_threshold["fraud_capture_rate"] > high_threshold["fraud_capture_rate"]
 
 
-def test_evaluate_model_v2_thresholds_rejects_length_mismatch():
+def test_evaluate_candidate_thresholds_rejects_length_mismatch():
     with pytest.raises(ValueError, match="same length"):
-        evaluate_model_v2_thresholds([0, 1], [0.1])
+        evaluate_candidate_thresholds([0, 1], [0.1])
 
 
-def test_evaluate_model_v2_thresholds_rejects_non_binary_labels():
+def test_evaluate_candidate_thresholds_rejects_non_binary_labels():
     with pytest.raises(ValueError, match="binary labels"):
-        evaluate_model_v2_thresholds([0, 2], [0.1, 0.9])
+        evaluate_candidate_thresholds([0, 2], [0.1, 0.9])
 
 
-def test_evaluate_model_v2_thresholds_rejects_invalid_probabilities():
+def test_evaluate_candidate_thresholds_rejects_invalid_probabilities():
     with pytest.raises(ValueError, match="between 0 and 1"):
-        evaluate_model_v2_thresholds([0, 1], [0.1, 1.2])
+        evaluate_candidate_thresholds([0, 1], [0.1, 1.2])
 
 
-def test_evaluate_model_v2_thresholds_rejects_invalid_thresholds():
+def test_evaluate_candidate_thresholds_rejects_invalid_thresholds():
     with pytest.raises(ValueError, match="between 0 and 1"):
-        evaluate_model_v2_thresholds([0, 1], [0.1, 0.9], thresholds=[-0.1])
+        evaluate_candidate_thresholds([0, 1], [0.1, 0.9], thresholds=[-0.1])

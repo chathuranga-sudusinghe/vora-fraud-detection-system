@@ -5,7 +5,7 @@ import pytest
 import fraud_detection.experiments.recall_improvement as recall_experiment
 from fraud_detection.experiments.recall_improvement import (
     calculate_scale_pos_weight,
-    run_model_v2_recall_improvement_experiment,
+    run_recall_improvement_experiment,
     summarize_false_negatives,
 )
 
@@ -70,7 +70,7 @@ def test_recall_improvement_experiment_compares_baseline_and_weighted(
         FakeTransformer,
     )
 
-    def fake_train_lightgbm_v2(
+    def fake_fit_lightgbm_candidate(
         X_train,
         y_train,
         X_val,
@@ -83,18 +83,18 @@ def test_recall_improvement_experiment_compares_baseline_and_weighted(
             return FakeModel([0.05, 0.80]), np.array([0.10, 0.70])
         return FakeModel([0.30, 0.85]), np.array([0.30, 0.80])
 
-    monkeypatch.setattr(recall_experiment, "train_lightgbm_v2", fake_train_lightgbm_v2)
+    monkeypatch.setattr(recall_experiment, "fit_lightgbm_candidate", fake_fit_lightgbm_candidate)
 
-    summary = run_model_v2_recall_improvement_experiment()
+    summary = run_recall_improvement_experiment()
 
     assert summary["write_artifacts"] is False
     assert summary["artifacts_written"] is False
     assert summary["scale_pos_weight"] == 3.0
     assert train_calls == [None, 3.0]
-    assert summary["baseline_v2"]["candidate"] == "baseline_v2"
-    assert summary["weighted_v2"]["candidate"] == "weighted_v2_scale_pos_weight"
-    assert summary["baseline_v2"]["validation_threshold_comparison"]
-    assert summary["weighted_v2"]["validation_false_negative_analysis"]
+    assert summary["lightgbm_baseline"]["candidate"] == "lightgbm_baseline"
+    assert summary["weighted_lightgbm"]["candidate"] == "lightgbm_scale_pos_weight"
+    assert summary["lightgbm_baseline"]["validation_threshold_comparison"]
+    assert summary["weighted_lightgbm"]["validation_false_negative_analysis"]
 
 
 class FakeTransformer:

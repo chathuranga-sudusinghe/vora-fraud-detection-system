@@ -7,7 +7,7 @@ import pytest
 import fraud_detection.experiments.controlled_weight_search as weight_search
 from fraud_detection.experiments.controlled_weight_search import (
     generate_controlled_scale_pos_weight_candidates,
-    run_model_v2_controlled_weight_search_experiment,
+    run_controlled_weight_search_experiment,
 )
 
 
@@ -43,7 +43,7 @@ def test_controlled_weight_search_trains_one_candidate_per_weight(monkeypatch):
     )
     monkeypatch.setattr(weight_search, "CatBoostFeatureTransformer", FakeTransformer)
 
-    def fake_train_lightgbm_v2(
+    def fake_fit_lightgbm_candidate(
         X_train,
         y_train,
         X_val,
@@ -57,9 +57,9 @@ def test_controlled_weight_search_trains_one_candidate_per_weight(monkeypatch):
             [0.10 + offset, 0.70 + offset]
         )
 
-    monkeypatch.setattr(weight_search, "train_lightgbm_v2", fake_train_lightgbm_v2)
+    monkeypatch.setattr(weight_search, "fit_lightgbm_candidate", fake_fit_lightgbm_candidate)
 
-    summary = run_model_v2_controlled_weight_search_experiment(
+    summary = run_controlled_weight_search_experiment(
         candidate_weights=[1.0, 3.0],
     )
 

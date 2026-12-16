@@ -10,7 +10,7 @@ PROJECT_ROOT = workspace_root()
 
 from fraud_detection.experiments.cost_sensitive_policy import (
     POLICY_COLUMNS,
-    run_model_v2_cost_sensitive_policy_experiment,
+    run_cost_sensitive_policy_experiment,
 )
 
 
@@ -37,7 +37,7 @@ def generate_cost_sensitive_policy_report(
     *,
     output_path: Path = DEFAULT_REPORT_PATH,
 ) -> dict[str, Any]:
-    summary = run_model_v2_cost_sensitive_policy_experiment()
+    summary = run_cost_sensitive_policy_experiment()
     report = build_cost_sensitive_policy_markdown(summary)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding="utf-8")
@@ -56,21 +56,21 @@ def build_cost_sensitive_policy_markdown(summary: dict[str, Any]) -> str:
 
     return "\n".join(
         [
-            "# Model v2 Cost-Sensitive Operating Policy Report",
+            "# Cost-Sensitive Operating Policy Report",
             "",
             "## Purpose",
             "",
-            "This report evaluates Model v2 weight-threshold policies under "
+            "This report evaluates weight-threshold policies under "
             "business alert-rate constraints. It searches for a combination that "
             "improves recall while keeping alert volume within a manageable limit.",
             "",
             "## Safety Scope",
             "",
             "- `/predict` remains unchanged.",
-            "- v1 artifacts remain unchanged.",
-            "- v2 artifacts are not written.",
+            "- legacy LightGBM artifacts remain unchanged.",
+            "- candidate artifacts are not written.",
             "- Production threshold files are not modified.",
-            "- Model v2 is not promoted by this experiment.",
+            "- The candidate model is not promoted by this experiment.",
             "- `src/fraud_detection/training/train_lightgbm.py` remains unchanged.",
             "",
             "## Experiment Setup",
@@ -135,7 +135,7 @@ def _format(value: Any) -> str:
 def main() -> int:
     result = generate_cost_sensitive_policy_report()
     print(
-        "Model v2 cost-sensitive policy report written to "
+        "cost-sensitive policy report written to "
         f"{result['output_path']} for candidate weights "
         f"{result['candidate_weights']}."
     )

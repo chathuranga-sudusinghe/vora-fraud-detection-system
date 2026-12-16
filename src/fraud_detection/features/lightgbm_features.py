@@ -24,7 +24,7 @@ class SchemaMismatchError(FeatureEngineeringError):
 
 
 # ============================================================
-# Fraud Feature Engineering Engine (Production v2)
+# Fraud Feature Engineering Engine (LightGBM)
 # ============================================================
 
 class FraudFeatureEngineeringEngine:

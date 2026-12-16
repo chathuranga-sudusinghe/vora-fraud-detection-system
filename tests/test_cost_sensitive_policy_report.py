@@ -1,13 +1,13 @@
 from fraud_detection.reports import generate_cost_sensitive_policy_report as report_script
 
 
-def test_generate_model_v2_cost_sensitive_policy_report_is_non_artifact_workflow(
+def test_generate_catboost_cost_sensitive_policy_report_is_non_artifact_workflow(
     tmp_path,
     monkeypatch,
 ):
     monkeypatch.setattr(
         report_script,
-        "run_model_v2_cost_sensitive_policy_experiment",
+        "run_cost_sensitive_policy_experiment",
         _fake_policy_summary,
     )
     output_path = tmp_path / "policy_report.md"
@@ -19,7 +19,7 @@ def test_generate_model_v2_cost_sensitive_policy_report_is_non_artifact_workflow
     assert result["artifacts_written"] is False
     assert result["candidate_weights"] == [1.0, 3.0]
     report = output_path.read_text(encoding="utf-8")
-    assert "# Model v2 Cost-Sensitive Operating Policy Report" in report
+    assert "# Cost-Sensitive Operating Policy Report" in report
     assert "Best Policy By Alert-Rate Constraint" in report
     assert "Full Policy Search Table" in report
     assert "0.0500" in report

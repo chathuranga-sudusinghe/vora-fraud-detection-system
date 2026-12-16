@@ -9,7 +9,7 @@ from fraud_detection.paths import workspace_root
 PROJECT_ROOT = workspace_root()
 
 from fraud_detection.experiments.final_policy_validation import (
-    run_model_v2_final_policy_validation,
+    run_final_policy_validation,
 )
 
 
@@ -51,7 +51,7 @@ def generate_final_policy_validation_report(
     *,
     output_path: Path = DEFAULT_REPORT_PATH,
 ) -> dict[str, Any]:
-    summary = run_model_v2_final_policy_validation()
+    summary = run_final_policy_validation()
     report = build_final_policy_validation_markdown(summary)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding="utf-8")
@@ -65,21 +65,21 @@ def generate_final_policy_validation_report(
 def build_final_policy_validation_markdown(summary: dict[str, Any]) -> str:
     return "\n".join(
         [
-            "# Model v2 Final Policy Validation Report",
+            "# Final Policy Validation Report",
             "",
             "## Purpose",
             "",
-            "This report compares the strongest post-feature Model v2 candidate "
+            "This report compares the strongest post-feature candidate "
             "policies on validation and test data before any artifact promotion "
             "or API integration.",
             "",
             "## Safety Scope",
             "",
             "- `/predict` remains unchanged.",
-            "- v1 artifacts remain unchanged.",
-            "- v2 artifacts are not written.",
+            "- legacy LightGBM artifacts remain unchanged.",
+            "- candidate artifacts are not written.",
             "- Production threshold files are not modified.",
-            "- Model v2 is not promoted by this workflow.",
+            "- The candidate model is not promoted by this workflow.",
             "- `src/fraud_detection/training/train_lightgbm.py` remains unchanged.",
             "",
             "## Feature Flow",
@@ -239,7 +239,7 @@ def _format(value: Any) -> str:
 
 def main() -> int:
     result = generate_final_policy_validation_report()
-    print(f"Model v2 final policy validation report written to {result['output_path']}.")
+    print(f"final policy validation report written to {result['output_path']}.")
     return 0
 
 

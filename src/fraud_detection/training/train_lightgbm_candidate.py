@@ -7,7 +7,7 @@ import pandas as pd
 from lightgbm import LGBMClassifier, early_stopping, log_evaluation
 
 
-def train_lightgbm_v2(
+def fit_lightgbm_candidate(
     X_train: pd.DataFrame,
     y_train: pd.Series,
     X_val: pd.DataFrame,
@@ -17,9 +17,9 @@ def train_lightgbm_v2(
     scale_pos_weight: float | None = None,
 ) -> tuple[LGBMClassifier, Any]:
     """
-    Train a Model v2 LightGBM classifier.
+    Train a LightGBM classifier.
 
-    Default behavior matches the baseline v2 LightGBM configuration. The
+    Default behavior matches the historical LightGBM candidate configuration. The
     optional ``scale_pos_weight`` parameter is used only when explicitly passed
     for recall-improvement experiments.
     """

@@ -9,7 +9,7 @@ from fraud_detection.paths import workspace_root
 PROJECT_ROOT = workspace_root()
 
 from fraud_detection.experiments.deep_learning_baseline import (
-    run_model_v2_deep_learning_baseline,
+    run_deep_learning_baseline,
 )
 
 
@@ -54,7 +54,7 @@ def generate_deep_learning_baseline_report(
     *,
     output_path: Path = DEFAULT_REPORT_PATH,
 ) -> dict[str, Any]:
-    summary = run_model_v2_deep_learning_baseline()
+    summary = run_deep_learning_baseline()
     report = build_deep_learning_baseline_markdown(summary)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding="utf-8")
@@ -68,21 +68,21 @@ def generate_deep_learning_baseline_report(
 
 def build_deep_learning_baseline_markdown(summary: dict[str, Any]) -> str:
     lines = [
-        "# Model v2 Deep Learning Baseline Report",
+        "# Deep Learning Baseline Report",
         "",
         "## Purpose",
         "",
         "This report evaluates a small PyTorch tabular MLP baseline against the "
-        "validated CatBoost default Model v2 candidate under the same 5% "
+        "validated CatBoost default candidate under the same 5% "
         "alert-rate constraint.",
         "",
         "## Safety Scope",
         "",
         "- `/predict` remains unchanged.",
-        "- v1 artifacts remain unchanged.",
-        "- v2 artifacts are not written.",
+        "- legacy LightGBM artifacts remain unchanged.",
+        "- candidate artifacts are not written.",
         "- Production threshold files are not modified.",
-        "- Model v2 is not promoted by this workflow.",
+        "- The candidate model is not promoted by this workflow.",
         "- `src/fraud_detection/training/train_lightgbm.py` remains unchanged.",
         "",
         "## Torch Availability",
@@ -228,7 +228,7 @@ def _format(value: Any) -> str:
 
 def main() -> int:
     result = generate_deep_learning_baseline_report()
-    print(f"Model v2 deep learning baseline report written to {result['output_path']}.")
+    print(f"deep learning baseline report written to {result['output_path']}.")
     return 0
 
 

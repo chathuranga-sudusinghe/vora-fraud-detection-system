@@ -1,6 +1,6 @@
 # Repository layout and migration map
 
-The v0.5.0 layout provides the rollback baseline for the v1.0.0 upgrade. See the [MVP release plan](../planning/mvp-plan.md) for scope and acceptance.
+The v0.5.0 layout prepares the rollback baseline for the v1.0.0 upgrade. See the [rollback evidence](../evidence/legacy-rollback-baseline.md) for candidate status and the [MVP release plan](../planning/mvp-plan.md) for product scope.
 
 Use descriptive names for maintained folders and files. Markdown documents use lowercase kebab-case, and Python modules use lowercase snake_case. Release versions belong in document metadata, release records, and explicit compatibility contracts. Historical evidence retains the names, model identifiers, and commands that applied when it was collected.
 
@@ -37,7 +37,7 @@ Install the project before invoking CLI modules with `python -m fraud_detection.
 - Use `POST /predict` for LightGBM and `POST /predict/catboost` for CatBoost. The `/predict/v2` alias remains available until client migration is verified. The application release version is independent from the model identifiers. See the [API migration plan](../planning/api-migration.md) for the v1.0.0 HTTP contract.
 - New CatBoost runs serialize `fraud_detection.features.catboost_features.CatBoostFeatureTransformer`. The old `ml.training.feature_engineering_v2.FeatureEngineeringV2` import points to that class for rollback. The legacy LightGBM transformer import also remains available. Verify both with Owner-run artifact checks before accepting model compatibility.
 - Use `artifacts/models/catboost/` for a new CatBoost serving bundle and `model_artifacts/` for the legacy bundle. Local rehearsal outputs belong under `tmp/`.
-- Evidence and runtime model files keep their existing identities. The documentation move does not convert historical evaluations into v1.0.0 acceptance evidence.
+- Historical evidence uses the bundle filenames and model IDs recorded at the time. The serving compatibility layer recognizes those IDs for the existing bundles. Newly created bundles use descriptive model families, filenames, and run IDs.
 - Both Docker builds use the repository root as context. The Dockerfile paths are `deploy/docker/api.Dockerfile` and `deploy/docker/streaming.Dockerfile`. Local setup, CI, and the image definitions declare Python 3.12 and use `pyproject.toml` with `uv.lock`.
 
 ## Applied v0.5.0 layout changes
@@ -92,7 +92,6 @@ Install the project before invoking CLI modules with `python -m fraud_detection.
 | `tests/test_train_lgbm_v2.py` | `tests/test_train_lgbm_candidate.py` |
 | `tests/test_training_pipeline_v2.py` | `tests/test_train_catboost_pipeline.py` |
 | `ml/inference/predict.py` | `src/fraud_detection/serving/predict_lightgbm.py` |
-| `ml/inference/predict_catboost.py` | `src/fraud_detection/serving/predict_catboost.py` |
 | `ml/monitoring/metrics_file_logger.py` | `src/fraud_detection/serving/telemetry/metrics_file_logger.py` |
 | `ml/pipelines/inference_pipeline.py` | `src/fraud_detection/serving/inference_pipeline.py` |
 | `ml/pipelines/streaming_inference_pipeline.py` | `src/fraud_detection/serving/streaming/inference_pipeline.py` |

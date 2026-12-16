@@ -72,11 +72,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
 
 class CatBoostFeatureTransformer:
     """
-    First implementation of the Feature Engineering v2 transformer.
+    Train-fitted CatBoost feature transformer.
 
-    This class is intentionally separate from the persisted v1 transformer. It
-    provides deterministic, train-fitted preprocessing state for future v2 model
-    work without changing current v1 inference behavior.
+    This class is intentionally separate from the persisted LightGBM transformer. It
+    provides deterministic, train-fitted preprocessing state for CatBoost model
+    work without changing legacy LightGBM inference behavior.
     """
 
     def __init__(self, config_path: str | Path | None = None) -> None:
@@ -222,7 +222,7 @@ class CatBoostFeatureTransformer:
     def _validate_required_columns(self, X: pd.DataFrame) -> None:
         missing = [col for col in self.required_raw_columns if col not in X.columns]
         if missing:
-            raise ValueError(f"Missing required raw columns for v2: {missing}")
+            raise ValueError(f"Missing required raw columns for CatBoost: {missing}")
 
     def _prepare_base_columns(
         self,
@@ -296,7 +296,7 @@ class CatBoostFeatureTransformer:
                         self.unknown_category_value,
                     )
 
-        # TODO: Add past-data-only historical aggregations after the v2 split
+        # TODO: Add past-data-only historical aggregations after the chronological split
         # contract is implemented and tested. Future-looking features such as
         # uid_time_to_next are intentionally excluded from this first version.
 
@@ -359,7 +359,7 @@ class CatBoostFeatureTransformer:
         *,
         add_or_replace_column,
     ) -> None:
-        """Add deterministic signals found by Model v2 false-negative analysis."""
+        """Add deterministic signals found by false-negative analysis."""
 
         device_info_missing = self._missing_flag(X, "DeviceInfo")
         device_type_missing = self._missing_flag(X, "DeviceType")

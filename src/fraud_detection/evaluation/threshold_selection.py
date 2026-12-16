@@ -5,28 +5,28 @@ from typing import Any
 import pandas as pd
 
 from fraud_detection.evaluation.threshold_evaluation import (
-    DEFAULT_MODEL_V2_THRESHOLDS,
-    evaluate_model_v2_thresholds,
+    DEFAULT_THRESHOLD_GRID,
+    evaluate_candidate_thresholds,
 )
 
 
-def select_model_v2_operating_threshold(
+def select_candidate_operating_threshold(
     y_true: Any,
     y_proba: Any,
     *,
-    thresholds: tuple[float, ...] = DEFAULT_MODEL_V2_THRESHOLDS,
+    thresholds: tuple[float, ...] = DEFAULT_THRESHOLD_GRID,
     min_recall: float = 0.80,
     max_alert_rate: float = 0.20,
 ) -> dict[str, Any]:
     """
-    Select a candidate Model v2 operating threshold from validation predictions.
+    Select a candidate operating threshold from validation predictions.
 
     The selection is advisory and side-effect free. It favors thresholds that
     keep recall high, improve precision through F1, and stay within a manageable
     alert-rate target when possible.
     """
 
-    comparison = evaluate_model_v2_thresholds(
+    comparison = evaluate_candidate_thresholds(
         y_true=y_true,
         y_proba=y_proba,
         thresholds=thresholds,
