@@ -1,6 +1,6 @@
 # Data lakehouse
 
-Target release: Vora Fraud Detection System `v1.0.0`.
+Target release: Vora Fraud Detection System (Vora FDS) `v1.0.0`.
 
 ## Existing baseline
 
@@ -8,7 +8,7 @@ The repository separates `lakehouse/raw/`, `lakehouse/processed/`, `lakehouse/cu
 
 ## Proposed v1.0.0 design
 
-Keep the current directory contracts and name the logical stages by responsibility. The Medallion pattern calls these Bronze, Silver, and Gold. Vora uses descriptive stage names to match the existing repository and reviews the data contracts independently of the naming convention. Dataset snapshots and lineage support reproducible replay. [Databricks Medallion pattern](https://docs.databricks.com/aws/en/lakehouse/medallion#medallion-architecture-as-a-data-design-pattern)
+Keep the current directory contracts and name the logical stages by responsibility. The Medallion pattern calls these Bronze, Silver, and Gold. Vora FDS uses descriptive stage names to match the existing repository and reviews the data contracts independently of the naming convention. Dataset snapshots and lineage support reproducible replay. [Databricks Medallion pattern](https://docs.databricks.com/aws/en/lakehouse/medallion#medallion-architecture-as-a-data-design-pattern)
 
 | Layer | Existing path | Proposed contract |
 | --- | --- | --- |
@@ -32,16 +32,16 @@ Evaluate Apache Iceberg when an assessed requirement calls for transactional con
 
 ## Research flow and training evidence
 
-Use the study’s chronological order and reproduce its data-preparation checks before fitting Vora candidates. For an authorized IEEE-CIS replay, preserve transaction and identity sources separately, then make a transaction-led left join on `TransactionID`. Verify key cardinality and row counts, preserve transactions with missing identity data, and keep labels separate from the model features. The study audited repeated feature vectors. Vora deduplicates transport redelivery by event identity and retains legitimate distinct transactions with matching features. Publish feature and split manifests as Parquet snapshot metadata. [Research data preparation](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/blob/5d518fb47d556df78c362d33d2b9d120f44eb1fc/docs/data-preparation.md)
+Use the study’s chronological order and reproduce its data-preparation checks before fitting Vora FDS candidates. For an authorized IEEE-CIS replay, preserve transaction and identity sources separately, then make a transaction-led left join on `TransactionID`. Verify key cardinality and row counts, preserve transactions with missing identity data, and keep labels separate from the model features. The study audited repeated feature vectors. Vora FDS deduplicates transport redelivery by event identity and retains legitimate distinct transactions with matching features. Publish feature and split manifests as Parquet snapshot metadata. [Research data preparation](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/blob/5d518fb47d556df78c362d33d2b9d120f44eb1fc/docs/data-preparation.md)
 
-| Research partition | Original relative days | Role in the Vora pipeline |
+| Research partition | Original relative days | Role in the Vora FDS pipeline |
 | --- | --- | --- |
 | Train | 1–105 | Fit preprocessing and candidate LightGBM and CatBoost models using Train only. |
 | Validation 1 (V1) | 106–126 | Select hyperparameters and perform early stopping. |
 | Validation 2 (V2) | 127–154 | Calibrate where applicable, choose the threshold comparator, and evaluate the candidate capacity policy before freeze. |
-| Protected Test | 155–182 | In the original study, open once after freeze for confirmatory evaluation. For a fresh Vora confirmatory claim, freeze the feature, model, policy and evaluation specifications and use independently protected evidence. |
+| Protected Test | 155–182 | In the original study, open once after freeze for confirmatory evaluation. For a fresh Vora FDS confirmatory claim, freeze the feature, model, policy and evaluation specifications and use independently protected evidence. |
 
-These dates describe the original research dataset. Declare new chronological boundaries for any other dataset. Store the source snapshot, split, transformer, feature schema, model and policy identifiers with the evaluation record. The Owner runs training and protected evaluation. An approved serving bundle carries the same feature contract that was evaluated offline. [Research temporal split](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/blob/5d518fb47d556df78c362d33d2b9d120f44eb1fc/docs/decisions/DR-001-temporal-split-strategy.md) · [Vora review-capacity plan](../planning/review-capacity.md) · [AWS simulation](aws-fraud-simulation.md)
+These dates describe the original research dataset. Declare new chronological boundaries for any other dataset. Store the source snapshot, split, transformer, feature schema, model and policy identifiers with the evaluation record. The Owner runs training and protected evaluation. An approved serving bundle carries the same feature contract that was evaluated offline. [Research temporal split](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/blob/5d518fb47d556df78c362d33d2b9d120f44eb1fc/docs/decisions/DR-001-temporal-split-strategy.md) · [Vora FDS review-capacity plan](../planning/review-capacity.md) · [AWS simulation](aws-fraud-simulation.md)
 
 ## Point-in-time features and outcome feedback
 

@@ -1,6 +1,6 @@
 # MVP release plan
 
-Target release: `v1.0.0` for Vora Fraud Detection System.
+Target release: `v1.0.0` for Vora Fraud Detection System (Vora FDS).
 
 Status: draft for Owner approval. Planning issue: [#88](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/88). The [framework adoption record](framework-adoption.md#github-community-defaults) records the repository as public following the license change. Phase 1 integrates into `dev`. Reserve `main` for the approved stable release.
 
@@ -50,7 +50,7 @@ Use the latest published account governance release, `v1.2.0`, for the solo revi
 
 Before verification, the Owner sets or confirms measurable criteria for input contracts, score parity, access, latency and error rates within the target environment, and recovery. Use existing model quality results only within their documented scope. If the release makes a new performance claim or supports a changed population, record the additional evidence needed or limit the claim. Record pass, fail, unavailable, or justified inapplicability for the exact candidate. [Engineering evidence](https://github.com/chathuranga-sudusinghe/ai-ml-engineering-framework/blob/88e7282fa96a0220a0846884f336ae12cbb0afe8/framework/evidence.md)
 
-The Owner approved the [Vora proprietary license](../../LICENSE) for inclusion in the `#88` foundation pull request. The [visibility record](framework-adoption.md#github-community-defaults) documents the move to a public repository after the license change, ahead of `v1.0.0`. Completion of the pre-publication rights, credential, and disclosure review has no verified record here. The Owner still needs to reconcile that review for content already public and record or link redacted evidence of the [legacy Airflow credential disposition](event-processing-and-orchestration.md#legacy-credential-disposition). Include Git history, Actions logs, and release assets in the applicable hosted review scope.
+The Owner approved the [Vora FDS proprietary license](../../LICENSE) for inclusion in the `#88` foundation pull request. The [visibility record](framework-adoption.md#github-community-defaults) documents the move to a public repository after the license change, ahead of `v1.0.0`. Completion of the pre-publication rights, credential, and disclosure review has no verified record here. The Owner still needs to reconcile that review for content already public and record or link redacted evidence of the [legacy Airflow credential disposition](event-processing-and-orchestration.md#legacy-credential-disposition). Include Git history, Actions logs, and release assets in the applicable hosted review scope.
 
 Verify rights and disclosure scope for newly published content. Preserve valid earlier grants and third-party terms. The [historical MIT notice](../evidence/historical-mit-license.md) records the previous root terms. Public visibility, stable release, deployment, and operational reliance retain separate decision records. [Account publication gate](https://github.com/chathuranga-sudusinghe/.github/blob/41ac62fe7359991391c0762fc62d3fc160713f85/docs/repository-setup-checklist.md#in-place-public-release-readiness)
 

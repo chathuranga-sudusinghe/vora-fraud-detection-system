@@ -22,7 +22,7 @@ Target product release: `v1.0.0`. Status: proposed. Parent tracker: [#88](https:
 | Model identity | Return the selected model's actual identity and version independently from the application release. Keep existing model bundle paths, persisted transformer imports, thresholds, and metric labels compatible during discovery and migration. |
 | Behavior | Validate the supported transaction feature schema. Define score semantics, request correlation, response and error shapes, access appropriate to intended exposure, and readiness behavior when the model is unavailable. |
 
-Use FastAPI routers to separate prediction and health routes when implementing the API. Keep the ASGI entry point stable during the move. The URL path convention is a Vora design choice. OpenAPI provides a separate document version field. [FastAPI router guidance](https://fastapi.tiangolo.com/tutorial/bigger-applications/#apirouter) · [OpenAPI Info Object](https://spec.openapis.org/oas/v3.1.0.html#info-object)
+Use FastAPI routers to separate prediction and health routes when implementing the API. Keep the ASGI entry point stable during the move. The URL path convention is a Vora Fraud Detection System design choice. OpenAPI provides a separate document version field. [FastAPI router guidance](https://fastapi.tiangolo.com/tutorial/bigger-applications/#apirouter) · [OpenAPI Info Object](https://spec.openapis.org/oas/v3.1.0.html#info-object)
 
 Specify the pending lookup response, authorization, and polling interval in OpenAPI before implementation. The frontend must handle the interval between broker acknowledgement and the first visible PostgreSQL result, then stop polling on success or terminal failure. [HTTP 202 Accepted](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3)
 

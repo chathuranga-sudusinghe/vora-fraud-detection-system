@@ -5,7 +5,7 @@
   Applied ML · Fraud Detection · Review Capacity
 </p>
 
-Vora Fraud Detection System is a transaction fraud-scoring project by Chathuranga Sudusinghe. The current baseline includes LightGBM and CatBoost inference through FastAPI, a local data lakehouse, batch scoring, and model-aware monitoring. The planned flagship release, `v1.0.0`, applies the author's [review-capacity research](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/tree/5d518fb47d556df78c362d33d2b9d120f44eb1fc) to prioritize transactions within a limited human review budget.
+Vora Fraud Detection System (Vora FDS) is a transaction fraud-scoring project by Chathuranga Sudusinghe. The current baseline includes LightGBM and CatBoost inference through FastAPI, a local data lakehouse, batch scoring, and model-aware monitoring. The planned flagship release, `v1.0.0`, applies the author's [review-capacity research](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/tree/5d518fb47d556df78c362d33d2b9d120f44eb1fc) to prioritize transactions within a limited human review budget.
 
 ## Contents
 
@@ -20,6 +20,8 @@ Vora Fraud Detection System is a transaction fraud-scoring project by Chathurang
 - [About Vora](#about-vora), [contributing](#contributing), and [license](#license)
 
 ## Overview
+
+Vora FDS is maintained by [Chathuranga Sudusinghe](https://github.com/chathuranga-sudusinghe). It applies the author's [fraud review-capacity research](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/tree/5d518fb47d556df78c362d33d2b9d120f44eb1fc) to a scored transaction workflow with human review.
 
 The `v0.5.0` target establishes a rollback baseline using the `v0.4.0` training methodology. The work covers the repository layout, model bundle creation and verification, and a scoring and recovery check for the selected bundles. See [#99](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/99) and the [rollback evidence](docs/evidence/legacy-rollback-baseline.md).
 
@@ -133,7 +135,7 @@ Follow the [MVP plan](docs/planning/mvp-plan.md) and [planning issue #88](https:
 
 ## Engineering and Governance
 
-| Framework | Verified published version | Vora status |
+| Framework | Verified published version | Vora FDS status |
 | --- | --- | --- |
 | AI/ML Engineering Framework | `v3.0.0` | Used for planning. Project acceptance is pending. |
 | AI Agent Governance Framework | `v3.2.0` | Project instructions are prepared. Tool-path verification and acceptance are pending. |
@@ -146,12 +148,16 @@ See the [framework adoption record](docs/planning/framework-adoption.md) for exa
 - [System architecture](docs/architecture/system-design.md) and [repository layout](docs/architecture/repository-layout.md)
 - [Current prediction API](docs/interfaces/prediction-api.md), [legacy API snapshot](docs/evidence/legacy-prediction-api.md), and [API migration plan](docs/planning/api-migration.md)
 - [MVP release plan](docs/planning/mvp-plan.md) and [review-capacity integration](docs/planning/review-capacity.md)
-- [Framework adoption](docs/planning/framework-adoption.md) records the assessed releases, how Vora applies them, and the verification status.
+- [Framework adoption](docs/planning/framework-adoption.md) records the assessed releases, how Vora FDS applies them, and the verification status.
 - [Engineering references](docs/references.md) and [previous project overview](docs/evidence/legacy-readme.md)
 
 ## About Vora
 
-Vora Fraud Detection System is maintained by [Chathuranga Sudusinghe](https://github.com/chathuranga-sudusinghe). It applies the author's [fraud review-capacity research](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/tree/5d518fb47d556df78c362d33d2b9d120f44eb1fc) to a scored transaction workflow with human review.
+Vora is an independent engineering portfolio brand created by [Chathuranga Sudusinghe](https://github.com/chathuranga-sudusinghe), focusing on applied AI, machine learning, and production-oriented software engineering.
+
+Vora is not a registered company or commercial entity. Business environments and organizational scenarios represented in its projects are simulated for engineering and demonstration purposes.
+
+The underlying software systems are real engineering implementations designed with production-oriented architecture, security, testing, scalability, maintainability, and cloud deployment practices.
 
 ## Contributing
 
@@ -159,4 +165,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and the [agent instructions](AGENTS.md). 
 
 ## License
 
-Eligible original Vora Fraud Detection material in revisions carrying the [Proprietary Software License - All Rights Reserved](LICENSE) is governed by that license. Valid earlier grants remain in effect. See the [historical MIT notice](docs/evidence/historical-mit-license.md). Third-party datasets, model artifacts, and separately licensed material remain subject to their own terms. See the [MVP plan](docs/planning/mvp-plan.md#evidence-and-publication) for the publication decision.
+Eligible original Vora Fraud Detection System material in revisions carrying the [Proprietary Software License - All Rights Reserved](LICENSE) is governed by that license. Valid earlier grants remain in effect. See the [historical MIT notice](docs/evidence/historical-mit-license.md). Third-party datasets, model artifacts, and separately licensed material remain subject to their own terms. See the [MVP plan](docs/planning/mvp-plan.md#evidence-and-publication) for the publication decision.
