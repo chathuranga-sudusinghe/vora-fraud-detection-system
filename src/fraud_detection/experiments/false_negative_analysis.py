@@ -13,13 +13,13 @@ from fraud_detection.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
     align_categorical_features_for_lightgbm,
-    evaluate_predictions_v2,
+    evaluate_candidate_predictions,
     load_transaction_identity_dataset,
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
 from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
-from fraud_detection.training.train_lightgbm_candidate import train_lightgbm_v2
+from fraud_detection.training.train_lightgbm_candidate import fit_lightgbm_candidate
 
 
 DEFAULT_GROUP_COLUMNS = [
@@ -42,7 +42,7 @@ DEFAULT_GROUP_COLUMNS = [
 ]
 
 
-def run_model_v2_false_negative_analysis(
+def run_false_negative_analysis(
     *,
     transaction_path=DEFAULT_TRANSACTION_PATH,
     identity_path=DEFAULT_IDENTITY_PATH,
@@ -50,7 +50,7 @@ def run_model_v2_false_negative_analysis(
     scale_pos_weight: float = LIGHTGBM_POLICY_SCALE_POS_WEIGHT,
 ) -> dict[str, Any]:
     """
-    Train the selected Model v2 LightGBM policy and analyze missed fraud cases.
+    Train the selected LightGBM policy and analyze missed fraud cases.
 
     This workflow is intentionally non-mutating. It trains in memory only and
     does not write model artifacts, update thresholds, promote models, or change
@@ -64,29 +64,29 @@ def run_model_v2_false_negative_analysis(
     splits = prepare_time_based_train_val_test_split(merged)
 
     transformer = CatBoostFeatureTransformer()
-    X_train_v2 = transformer.fit_transform(splits["X_train"])
-    X_val_v2 = transformer.transform(splits["X_val"])
-    X_test_v2 = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_v2, X_val_v2, X_test_v2)
+    X_train_transformed = transformer.fit_transform(splits["X_train"])
+    X_val_transformed = transformer.transform(splits["X_val"])
+    X_test_transformed = transformer.transform(splits["X_test"])
+    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_v2.columns
+        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
     ]
-    X_train_v2, X_val_v2, X_test_v2 = align_categorical_features_for_lightgbm(
-        X_train=X_train_v2,
-        X_val=X_val_v2,
-        X_test=X_test_v2,
+    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
+        X_train=X_train_transformed,
+        X_val=X_val_transformed,
+        X_test=X_test_transformed,
         categorical_cols=categorical_cols,
     )
-    model, val_proba = train_lightgbm_v2(
-        X_train=X_train_v2,
+    model, val_proba = fit_lightgbm_candidate(
+        X_train=X_train_transformed,
         y_train=splits["y_train"],
-        X_val=X_val_v2,
+        X_val=X_val_transformed,
         y_val=splits["y_val"],
         categorical_cols=categorical_cols,
         scale_pos_weight=scale_pos_weight,
     )
-    test_proba = model.predict_proba(X_test_v2)[:, 1]
+    test_proba = model.predict_proba(X_test_transformed)[:, 1]
 
     validation_analysis = analyze_false_negatives(
         X=splits["X_val"],
@@ -102,7 +102,7 @@ def run_model_v2_false_negative_analysis(
     )
 
     return {
-        "experiment": "model_v2_false_negative_analysis",
+        "experiment": "false_negative_analysis",
         "write_artifacts": False,
         "artifacts_written": False,
         "model_family": "lightgbm",
@@ -110,12 +110,12 @@ def run_model_v2_false_negative_analysis(
         "threshold": threshold,
         "feature_count": len(transformer.feature_names_),
         "categorical_feature_count": len(categorical_cols),
-        "validation_metrics": evaluate_predictions_v2(
+        "validation_metrics": evaluate_candidate_predictions(
             y_true=splits["y_val"],
             y_proba=val_proba,
             threshold=threshold,
         ),
-        "test_metrics": evaluate_predictions_v2(
+        "test_metrics": evaluate_candidate_predictions(
             y_true=splits["y_test"],
             y_proba=test_proba,
             threshold=threshold,

@@ -2,20 +2,20 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import fraud_detection.training.train_lightgbm_candidate as train_lgbm_v2_module
-from fraud_detection.training.train_lightgbm_candidate import train_lightgbm_v2
+import fraud_detection.training.train_lightgbm_candidate as lightgbm_candidate_module
+from fraud_detection.training.train_lightgbm_candidate import fit_lightgbm_candidate
 
 
-def test_train_lightgbm_v2_default_does_not_set_scale_pos_weight(monkeypatch):
+def test_fit_lightgbm_candidate_default_does_not_set_scale_pos_weight(monkeypatch):
     created_params = []
 
     monkeypatch.setattr(
-        train_lgbm_v2_module,
+        lightgbm_candidate_module,
         "LGBMClassifier",
         _fake_lgbm_classifier(created_params),
     )
 
-    train_lightgbm_v2(
+    fit_lightgbm_candidate(
         X_train=pd.DataFrame({"feature": [1.0, 2.0]}),
         y_train=pd.Series([0, 1]),
         X_val=pd.DataFrame({"feature": [3.0, 4.0]}),
@@ -26,16 +26,16 @@ def test_train_lightgbm_v2_default_does_not_set_scale_pos_weight(monkeypatch):
     assert "scale_pos_weight" not in created_params[0]
 
 
-def test_train_lightgbm_v2_sets_scale_pos_weight_when_explicit(monkeypatch):
+def test_fit_lightgbm_candidate_sets_scale_pos_weight_when_explicit(monkeypatch):
     created_params = []
 
     monkeypatch.setattr(
-        train_lgbm_v2_module,
+        lightgbm_candidate_module,
         "LGBMClassifier",
         _fake_lgbm_classifier(created_params),
     )
 
-    train_lightgbm_v2(
+    fit_lightgbm_candidate(
         X_train=pd.DataFrame({"feature": [1.0, 2.0]}),
         y_train=pd.Series([0, 1]),
         X_val=pd.DataFrame({"feature": [3.0, 4.0]}),
@@ -47,16 +47,16 @@ def test_train_lightgbm_v2_sets_scale_pos_weight_when_explicit(monkeypatch):
     assert created_params[0]["scale_pos_weight"] == 3.5
 
 
-def test_train_lightgbm_v2_allows_empty_categorical_columns(monkeypatch):
+def test_fit_lightgbm_candidate_allows_empty_categorical_columns(monkeypatch):
     created_params = []
 
     monkeypatch.setattr(
-        train_lgbm_v2_module,
+        lightgbm_candidate_module,
         "LGBMClassifier",
         _fake_lgbm_classifier(created_params),
     )
 
-    model, probabilities = train_lightgbm_v2(
+    model, probabilities = fit_lightgbm_candidate(
         X_train=pd.DataFrame({"feature": [1.0, 2.0]}),
         y_train=pd.Series([0, 1]),
         X_val=pd.DataFrame({"feature": [3.0, 4.0]}),
@@ -68,17 +68,17 @@ def test_train_lightgbm_v2_allows_empty_categorical_columns(monkeypatch):
     assert probabilities.tolist() == [0.2, 0.8]
 
 
-def test_train_lightgbm_v2_rejects_missing_categorical_columns(monkeypatch):
+def test_fit_lightgbm_candidate_rejects_missing_categorical_columns(monkeypatch):
     created_params = []
 
     monkeypatch.setattr(
-        train_lgbm_v2_module,
+        lightgbm_candidate_module,
         "LGBMClassifier",
         _fake_lgbm_classifier(created_params),
     )
 
     with pytest.raises(ValueError, match="Categorical columns missing"):
-        train_lightgbm_v2(
+        fit_lightgbm_candidate(
             X_train=pd.DataFrame({"feature": [1.0, 2.0]}),
             y_train=pd.Series([0, 1]),
             X_val=pd.DataFrame({"feature": [3.0, 4.0]}),

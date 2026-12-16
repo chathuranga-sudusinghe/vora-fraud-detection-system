@@ -1,14 +1,16 @@
-﻿from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-import pandas as pd
 import logging
-
-# Prometheus monitoring
-from prometheus_client import make_asgi_app, Counter, Histogram
 import time
 
-from fraud_detection.serving.predict_lightgbm import FraudPredictor
+import pandas as pd
+from fastapi import FastAPI, HTTPException
+
+# Prometheus monitoring
+from prometheus_client import Counter, Histogram, make_asgi_app
+from pydantic import BaseModel
+
+from fraud_detection.serving.model_bundles import LEGACY_LIGHTGBM_MODEL_VERSION
 from fraud_detection.serving.predict_catboost import CatBoostPredictor
+from fraud_detection.serving.predict_lightgbm import FraudPredictor
 from fraud_detection.serving.telemetry.metrics_file_logger import log_api_metric
 
 # -----------------------------
@@ -52,15 +54,9 @@ predictor = FraudPredictor()
 catboost_predictor = CatBoostPredictor()
 
 
-V1_METRIC_LABELS = {
+LIGHTGBM_METRIC_LABELS = {
     "endpoint": "/predict",
-    "model_version": "v1",
     "model_family": "lightgbm",
-}
-
-CATBOOST_METRIC_LABELS = {
-    "model_version": "v2",
-    "model_family": "catboost",
 }
 
 
@@ -88,11 +84,15 @@ def health():
 
 
 # -----------------------------
-# Prediction Endpoint v1
+# LightGBM prediction endpoint
 # -----------------------------
 @app.post("/predict")
 def predict(transaction: TransactionInput):
     start_time = time.time()
+    metric_labels = {
+        **LIGHTGBM_METRIC_LABELS,
+        "model_version": getattr(predictor, "model_version", LEGACY_LIGHTGBM_MODEL_VERSION),
+    }
 
     try:
         logger.info("Received prediction request")
@@ -106,29 +106,33 @@ def predict(transaction: TransactionInput):
         }
 
         # File-based metrics logging
-        log_api_metric({
-            **V1_METRIC_LABELS,
-            "status": "success",
-            "fraud_probability": response["fraud_probability"],
-            "fraud_prediction": response["fraud_prediction"],
-        })
+        log_api_metric(
+            {
+                **metric_labels,
+                "status": "success",
+                "fraud_probability": response["fraud_probability"],
+                "fraud_prediction": response["fraud_prediction"],
+            }
+        )
 
         latency = time.time() - start_time
-        REQUEST_COUNT.labels(**V1_METRIC_LABELS, status="success").inc()
-        REQUEST_LATENCY.labels(**V1_METRIC_LABELS, status="success").observe(latency)
+        REQUEST_COUNT.labels(**metric_labels, status="success").inc()
+        REQUEST_LATENCY.labels(**metric_labels, status="success").observe(latency)
 
         logger.info("Prediction successful")
         return response
 
-    except Exception as e:
+    except Exception:
         logger.exception("Prediction failed")
         latency = time.time() - start_time
-        log_api_metric({
-            **V1_METRIC_LABELS,
-            "status": "error",
-        })
-        REQUEST_COUNT.labels(**V1_METRIC_LABELS, status="error").inc()
-        REQUEST_LATENCY.labels(**V1_METRIC_LABELS, status="error").observe(latency)
+        log_api_metric(
+            {
+                **metric_labels,
+                "status": "error",
+            }
+        )
+        REQUEST_COUNT.labels(**metric_labels, status="error").inc()
+        REQUEST_LATENCY.labels(**metric_labels, status="error").observe(latency)
         raise HTTPException(status_code=500, detail="Prediction error")
 
 
@@ -147,7 +151,14 @@ def predict_catboost_legacy(transaction: TransactionInput):
 
 def _predict_catboost(transaction: TransactionInput, endpoint: str):
     start_time = time.time()
-    metric_labels = {**CATBOOST_METRIC_LABELS, "endpoint": endpoint}
+    metadata = getattr(catboost_predictor, "metadata", None)
+    metric_labels = {
+        "endpoint": endpoint,
+        "model_version": metadata.get("model_version", "unknown")
+        if isinstance(metadata, dict)
+        else "unknown",
+        "model_family": "catboost",
+    }
 
     try:
         logger.info("Received CatBoost prediction request")
@@ -165,14 +176,16 @@ def _predict_catboost(transaction: TransactionInput, endpoint: str):
         }
         metric_labels["model_version"] = str(response["model_version"])
 
-        log_api_metric({
-            **metric_labels,
-            "status": "success",
-            "fraud_probability": response["fraud_probability"],
-            "fraud_prediction": response["fraud_prediction"],
-            "threshold": response["threshold"],
-            "feature_count": response["feature_count"],
-        })
+        log_api_metric(
+            {
+                **metric_labels,
+                "status": "success",
+                "fraud_probability": response["fraud_probability"],
+                "fraud_prediction": response["fraud_prediction"],
+                "threshold": response["threshold"],
+                "feature_count": response["feature_count"],
+            }
+        )
 
         latency = time.time() - start_time
         REQUEST_COUNT.labels(**metric_labels, status="success").inc()
@@ -184,11 +197,12 @@ def _predict_catboost(transaction: TransactionInput, endpoint: str):
     except Exception:
         logger.exception("CatBoost prediction failed")
         latency = time.time() - start_time
-        log_api_metric({
-            **metric_labels,
-            "status": "error",
-        })
+        log_api_metric(
+            {
+                **metric_labels,
+                "status": "error",
+            }
+        )
         REQUEST_COUNT.labels(**metric_labels, status="error").inc()
         REQUEST_LATENCY.labels(**metric_labels, status="error").observe(latency)
-        raise HTTPException(status_code=500, detail="Model v2 prediction error")
-
+        raise HTTPException(status_code=500, detail="CatBoost prediction error")

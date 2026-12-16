@@ -9,7 +9,7 @@ from fraud_detection.experiments.deep_learning_baseline import (
     build_tabular_mlp,
     get_torch_availability,
     prepare_mlp_feature_matrices,
-    run_model_v2_deep_learning_baseline,
+    run_deep_learning_baseline,
     select_best_neural_threshold,
 )
 
@@ -114,7 +114,7 @@ def test_deep_learning_baseline_skips_when_torch_is_unavailable(monkeypatch):
         },
     )
 
-    summary = run_model_v2_deep_learning_baseline()
+    summary = run_deep_learning_baseline()
 
     assert summary["status"] == "skipped"
     assert summary["artifacts_written"] is False
@@ -162,7 +162,7 @@ def test_deep_learning_baseline_trained_path_is_non_artifact_workflow(monkeypatc
         lambda **kwargs: np.array([0.05, 0.85, 0.30, 0.75]),
     )
 
-    summary = run_model_v2_deep_learning_baseline()
+    summary = run_deep_learning_baseline()
 
     assert summary["status"] == "trained"
     assert summary["write_artifacts"] is False

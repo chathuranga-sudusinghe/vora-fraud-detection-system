@@ -122,11 +122,11 @@ def test_false_negative_analysis_experiment_is_non_artifact_workflow(monkeypatch
     monkeypatch.setattr(fn_analysis, "CatBoostFeatureTransformer", FakeTransformer)
     monkeypatch.setattr(
         fn_analysis,
-        "train_lightgbm_v2",
+        "fit_lightgbm_candidate",
         lambda **kwargs: (FakeModel([0.10, 0.80]), [0.10, 0.80]),
     )
 
-    summary = fn_analysis.run_model_v2_false_negative_analysis()
+    summary = fn_analysis.run_false_negative_analysis()
 
     assert summary["write_artifacts"] is False
     assert summary["artifacts_written"] is False

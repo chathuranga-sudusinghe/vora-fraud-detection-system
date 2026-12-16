@@ -53,7 +53,7 @@ def test_validator_checks_feature_order_in_a_new_bundle_directory(monkeypatch, t
         validation_script.validate_catboost_bundle_directory(tmp_path)
 
 
-def test_model_v2_catboost_artifact_validation_succeeds(tmp_path):
+def test_catboost_catboost_artifact_validation_succeeds(tmp_path):
     artifact_zip = make_fake_artifact_zip(tmp_path)
 
     result = validation_script.validate_catboost_bundle(artifact_zip)
@@ -65,14 +65,14 @@ def test_model_v2_catboost_artifact_validation_succeeds(tmp_path):
     assert set(result["validated_files"]) == validation_script.REQUIRED_ARTIFACT_FILES
 
 
-def test_model_v2_catboost_artifact_validation_rejects_missing_zip(tmp_path):
+def test_catboost_catboost_artifact_validation_rejects_missing_zip(tmp_path):
     missing_zip = tmp_path / "missing_model_v2_catboost_artifacts.zip"
 
     with pytest.raises(FileNotFoundError, match="does not exist"):
         validation_script.validate_catboost_bundle(missing_zip)
 
 
-def test_model_v2_catboost_artifact_validation_rejects_missing_file_inside_zip(
+def test_catboost_catboost_artifact_validation_rejects_missing_file_inside_zip(
     tmp_path,
 ):
     artifact_zip = make_fake_artifact_zip(
@@ -84,7 +84,7 @@ def test_model_v2_catboost_artifact_validation_rejects_missing_file_inside_zip(
         validation_script.validate_catboost_bundle(artifact_zip)
 
 
-def test_model_v2_catboost_artifact_validation_rejects_wrong_feature_count(tmp_path):
+def test_catboost_catboost_artifact_validation_rejects_wrong_feature_count(tmp_path):
     artifact_zip = make_fake_artifact_zip(
         tmp_path,
         overrides={"feature_columns_v2.json": ["feature_a", "feature_b"]},
@@ -94,7 +94,7 @@ def test_model_v2_catboost_artifact_validation_rejects_wrong_feature_count(tmp_p
         validation_script.validate_catboost_bundle(artifact_zip)
 
 
-def test_model_v2_catboost_artifact_validation_rejects_wrong_threshold(tmp_path):
+def test_catboost_catboost_artifact_validation_rejects_wrong_threshold(tmp_path):
     artifact_zip = make_fake_artifact_zip(
         tmp_path,
         overrides={"threshold_v2.json": {"threshold": 0.20}},
@@ -104,7 +104,7 @@ def test_model_v2_catboost_artifact_validation_rejects_wrong_threshold(tmp_path)
         validation_script.validate_catboost_bundle(artifact_zip)
 
 
-def test_model_v2_catboost_artifact_validation_rejects_wrong_metadata(tmp_path):
+def test_catboost_catboost_artifact_validation_rejects_wrong_metadata(tmp_path):
     metadata = make_valid_metadata()
     metadata["model_family"] = "lightgbm"
     artifact_zip = make_fake_artifact_zip(
@@ -116,7 +116,7 @@ def test_model_v2_catboost_artifact_validation_rejects_wrong_metadata(tmp_path):
         validation_script.validate_catboost_bundle(artifact_zip)
 
 
-def test_model_v2_catboost_artifact_validation_rejects_invalid_joblib_file(tmp_path):
+def test_catboost_catboost_artifact_validation_rejects_invalid_joblib_file(tmp_path):
     artifact_zip = make_fake_artifact_zip(
         tmp_path,
         invalid_joblib_files={"fraud_catboost_v2.joblib"},

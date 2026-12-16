@@ -9,7 +9,7 @@ from fraud_detection.paths import workspace_root
 PROJECT_ROOT = workspace_root()
 
 from fraud_detection.experiments.controlled_weight_search import (
-    run_model_v2_controlled_weight_search_experiment,
+    run_controlled_weight_search_experiment,
 )
 
 
@@ -49,7 +49,7 @@ def generate_controlled_weight_search_report(
     *,
     output_path: Path = DEFAULT_REPORT_PATH,
 ) -> dict[str, Any]:
-    summary = run_model_v2_controlled_weight_search_experiment()
+    summary = run_controlled_weight_search_experiment()
     report = build_controlled_weight_search_markdown(summary)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding="utf-8")
@@ -62,22 +62,21 @@ def generate_controlled_weight_search_report(
 
 def build_controlled_weight_search_markdown(summary: dict[str, Any]) -> str:
     sections = [
-        "# Model v2 Controlled Weight Search Report",
+        "# Controlled Weight Search Report",
         "",
         "## Purpose",
         "",
-        "This report compares controlled `scale_pos_weight` candidates for Model "
-        "v2 LightGBM. It is designed to find whether smaller class-imbalance "
-        "weights improve fraud recall without damaging PR-AUC, precision, and "
-        "alert rate.",
+        "This report compares LightGBM candidates with different `scale_pos_weight` "
+        "values. It checks whether smaller class weights improve fraud recall while "
+        "preserving PR-AUC, precision, and alert rate.",
         "",
         "## Safety Scope",
         "",
         "- `/predict` remains unchanged.",
-        "- v1 artifacts remain unchanged.",
-        "- v2 artifacts are not written.",
+        "- legacy LightGBM artifacts remain unchanged.",
+        "- candidate artifacts are not written.",
         "- Production threshold files are not modified.",
-        "- Model v2 is not promoted by this experiment.",
+        "- The candidate model is not promoted by this experiment.",
         "",
         "## Experiment Setup",
         "",
@@ -162,7 +161,7 @@ def _format(value: Any) -> str:
 def main() -> int:
     result = generate_controlled_weight_search_report()
     print(
-        "Model v2 controlled weight search report written to "
+        "controlled weight search report written to "
         f"{result['output_path']} for candidate weights "
         f"{result['candidate_weights']}."
     )

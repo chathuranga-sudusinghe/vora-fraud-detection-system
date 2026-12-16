@@ -1,25 +1,20 @@
 # src/fraud_detection/serving/streaming/inference_pipeline.py
 
-from pathlib import Path
 import pandas as pd
 import joblib
 
-
-ARTIFACTS_DIR = Path("model_artifacts")
+from fraud_detection.serving.model_bundles import lightgbm_bundle_paths
 
 
 class StreamingFraudScorer:
 
     def __init__(self):
+        paths = lightgbm_bundle_paths()
         print("Loading feature transformer...")
-        self.fe_engine = joblib.load(
-            ARTIFACTS_DIR / "feature_transformer_v1.joblib"
-        )
+        self.fe_engine = joblib.load(paths["transformer"])
 
         print("Loading trained model...")
-        self.model = joblib.load(
-            ARTIFACTS_DIR / "fraud_lgbm_v1.joblib"
-        )
+        self.model = joblib.load(paths["model"])
 
     def score_transaction(self, transaction_dict: dict) -> float:
         # Convert single record to DataFrame

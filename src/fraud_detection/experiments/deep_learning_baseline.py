@@ -10,13 +10,13 @@ from fraud_detection.experiments.model_family_comparison import MODEL_FAMILY_MAX
 from fraud_detection.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
-    evaluate_predictions_v2,
+    evaluate_candidate_predictions,
     load_transaction_identity_dataset,
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
 from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
-from fraud_detection.evaluation.threshold_evaluation import evaluate_model_v2_thresholds
+from fraud_detection.evaluation.threshold_evaluation import evaluate_candidate_thresholds
 
 
 CATBOOST_VALIDATED_BASELINE = {
@@ -77,7 +77,7 @@ def build_tabular_mlp(
     return torch.nn.Sequential(*layers)
 
 
-def run_model_v2_deep_learning_baseline(
+def run_deep_learning_baseline(
     *,
     transaction_path=DEFAULT_TRANSACTION_PATH,
     identity_path=DEFAULT_IDENTITY_PATH,
@@ -98,7 +98,7 @@ def run_model_v2_deep_learning_baseline(
     torch_availability = get_torch_availability()
     if not torch_availability["available"]:
         return {
-            "experiment": "model_v2_deep_learning_baseline",
+            "experiment": "deep_learning_baseline",
             "write_artifacts": False,
             "artifacts_written": False,
             "status": "skipped",
@@ -118,15 +118,15 @@ def run_model_v2_deep_learning_baseline(
     )
     splits = prepare_time_based_train_val_test_split(merged)
     transformer = CatBoostFeatureTransformer()
-    X_train_v2 = transformer.fit_transform(splits["X_train"])
-    X_val_v2 = transformer.transform(splits["X_val"])
-    X_test_v2 = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_v2, X_val_v2, X_test_v2)
+    X_train_transformed = transformer.fit_transform(splits["X_train"])
+    X_val_transformed = transformer.transform(splits["X_val"])
+    X_test_transformed = transformer.transform(splits["X_test"])
+    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
 
     matrices = prepare_mlp_feature_matrices(
-        X_train=X_train_v2,
-        X_val=X_val_v2,
-        X_test=X_test_v2,
+        X_train=X_train_transformed,
+        X_val=X_val_transformed,
+        X_test=X_test_transformed,
     )
     model_result = train_tabular_mlp(
         X_train=matrices["X_train"],
@@ -150,12 +150,12 @@ def run_model_v2_deep_learning_baseline(
         max_alert_rate=max_alert_rate,
     )
     threshold = threshold_selection["selected_threshold"]
-    validation_metrics = evaluate_predictions_v2(
+    validation_metrics = evaluate_candidate_predictions(
         y_true=splits["y_val"],
         y_proba=model_result["val_proba"],
         threshold=threshold,
     )
-    test_metrics = evaluate_predictions_v2(
+    test_metrics = evaluate_candidate_predictions(
         y_true=splits["y_test"],
         y_proba=test_proba,
         threshold=threshold,
@@ -168,7 +168,7 @@ def run_model_v2_deep_learning_baseline(
     )
 
     return {
-        "experiment": "model_v2_deep_learning_baseline",
+        "experiment": "deep_learning_baseline",
         "write_artifacts": False,
         "artifacts_written": False,
         "status": "trained",
@@ -376,7 +376,7 @@ def select_best_neural_threshold(
 ) -> dict[str, Any]:
     """Select the best neural threshold under the shared alert-rate constraint."""
 
-    threshold_comparison = evaluate_model_v2_thresholds(
+    threshold_comparison = evaluate_candidate_thresholds(
         y_true=y_true,
         y_proba=np.asarray(y_proba),
     )

@@ -9,7 +9,7 @@ from fraud_detection.paths import workspace_root
 PROJECT_ROOT = workspace_root()
 
 from fraud_detection.experiments.false_negative_analysis import (
-    run_model_v2_false_negative_analysis,
+    run_false_negative_analysis,
 )
 
 
@@ -41,7 +41,7 @@ def generate_false_negative_analysis_report(
     *,
     output_path: Path = DEFAULT_REPORT_PATH,
 ) -> dict[str, Any]:
-    summary = run_model_v2_false_negative_analysis()
+    summary = run_false_negative_analysis()
     report = build_false_negative_analysis_markdown(summary)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding="utf-8")
@@ -56,21 +56,21 @@ def generate_false_negative_analysis_report(
 def build_false_negative_analysis_markdown(summary: dict[str, Any]) -> str:
     return "\n".join(
         [
-            "# Model v2 False-Negative Analysis Report",
+            "# False-Negative Analysis Report",
             "",
             "## Purpose",
             "",
             "This report analyzes fraud cases missed by the current best "
-            "production-like Model v2 policy and identifies data or feature "
+            "production-like policy and identifies data or feature "
             "patterns that may explain remaining recall gaps.",
             "",
             "## Safety Scope",
             "",
             "- `/predict` remains unchanged.",
-            "- v1 artifacts remain unchanged.",
-            "- v2 artifacts are not written.",
+            "- legacy LightGBM artifacts remain unchanged.",
+            "- candidate artifacts are not written.",
             "- Production threshold files are not modified.",
-            "- Model v2 is not promoted by this analysis.",
+            "- The candidate model is not promoted by this analysis.",
             "- `src/fraud_detection/training/train_lightgbm.py` remains unchanged.",
             "",
             "## Selected Policy",
@@ -154,7 +154,7 @@ def _format(value: Any) -> str:
 
 def main() -> int:
     result = generate_false_negative_analysis_report()
-    print(f"Model v2 false-negative analysis report written to {result['output_path']}.")
+    print(f"false-negative analysis report written to {result['output_path']}.")
     return 0
 
 

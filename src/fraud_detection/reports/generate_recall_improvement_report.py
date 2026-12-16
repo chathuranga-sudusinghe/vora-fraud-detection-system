@@ -9,7 +9,7 @@ from fraud_detection.paths import workspace_root
 PROJECT_ROOT = workspace_root()
 
 from fraud_detection.experiments.recall_improvement import (
-    run_model_v2_recall_improvement_experiment,
+    run_recall_improvement_experiment,
 )
 
 
@@ -33,7 +33,7 @@ def generate_recall_improvement_report(
     *,
     output_path: Path = DEFAULT_REPORT_PATH,
 ) -> dict[str, Any]:
-    summary = run_model_v2_recall_improvement_experiment()
+    summary = run_recall_improvement_experiment()
     report = build_recall_improvement_markdown(summary)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding="utf-8")
@@ -45,19 +45,19 @@ def generate_recall_improvement_report(
 
 
 def build_recall_improvement_markdown(summary: dict[str, Any]) -> str:
-    baseline = summary["baseline_v2"]
-    weighted = summary["weighted_v2"]
+    baseline = summary["lightgbm_baseline"]
+    weighted = summary["weighted_lightgbm"]
 
     return "\n".join(
         [
-            "# Model v2 Recall Improvement Experiment",
+            "# Recall Improvement Experiment",
             "",
             "## Purpose",
             "",
-            "This report compares the current Model v2 LightGBM baseline against "
+            "This report compares the current LightGBM baseline against "
             "a controlled class-imbalance experiment using `scale_pos_weight`. "
-            "It is an experiment report only and does not modify `/predict`, v1 "
-            "artifacts, v2 artifacts, or threshold files.",
+            "This experiment report leaves `/predict` and the legacy LightGBM "
+            "bundle, candidate artifacts, and threshold files untouched.",
             "",
             "## Experiment Setup",
             "",
@@ -113,10 +113,10 @@ def build_recall_improvement_markdown(summary: dict[str, Any]) -> str:
             "## Safety Notes",
             "",
             "- `/predict` remains unchanged.",
-            "- v1 artifacts remain unchanged.",
-            "- v2 artifacts are not written by this experiment.",
+            "- legacy LightGBM artifacts remain unchanged.",
+            "- candidate artifacts are not written by this experiment.",
             "- `write_artifacts=False` remains the default production-safe posture.",
-            "- This experiment does not promote Model v2.",
+            "- This experiment does not promote the candidate model.",
             "",
         ]
     )
@@ -194,7 +194,7 @@ def _format(value: Any) -> str:
 def main() -> int:
     result = generate_recall_improvement_report()
     print(
-        "Model v2 recall improvement report written to "
+        "recall improvement report written to "
         f"{result['output_path']} with scale_pos_weight "
         f"{result['scale_pos_weight']:.4f}."
     )

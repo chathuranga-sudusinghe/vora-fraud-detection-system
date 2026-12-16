@@ -4,7 +4,7 @@ import fraud_detection.experiments.cost_sensitive_policy as policy_module
 from fraud_detection.experiments.cost_sensitive_policy import (
     build_cost_sensitive_policy_rows,
     evaluate_cost_sensitive_policies,
-    run_model_v2_cost_sensitive_policy_experiment,
+    run_cost_sensitive_policy_experiment,
     select_best_cost_sensitive_policy,
 )
 
@@ -80,11 +80,11 @@ def test_cost_sensitive_policy_experiment_uses_controlled_weights(monkeypatch):
 
     monkeypatch.setattr(
         policy_module,
-        "run_model_v2_controlled_weight_search_experiment",
+        "run_controlled_weight_search_experiment",
         fake_weight_search,
     )
 
-    summary = run_model_v2_cost_sensitive_policy_experiment()
+    summary = run_cost_sensitive_policy_experiment()
 
     assert calls == [[1.0, 3.0, 5.0, 5.2378, 10.0]]
     assert summary["write_artifacts"] is False

@@ -10,7 +10,7 @@ PROJECT_ROOT = workspace_root()
 
 from fraud_detection.experiments.model_family_comparison import (
     MODEL_FAMILY_MAX_ALERT_RATE,
-    run_model_v2_model_family_comparison_experiment,
+    run_model_family_comparison_experiment,
 )
 
 
@@ -49,7 +49,7 @@ def generate_model_family_comparison_report(
     *,
     output_path: Path = DEFAULT_REPORT_PATH,
 ) -> dict[str, Any]:
-    summary = run_model_v2_model_family_comparison_experiment()
+    summary = run_model_family_comparison_experiment()
     report = build_model_family_comparison_markdown(summary)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding="utf-8")
@@ -64,20 +64,20 @@ def build_model_family_comparison_markdown(summary: dict[str, Any]) -> str:
     best_policy = summary["best_policy"]
     return "\n".join(
         [
-            "# Model v2 Model-Family Comparison Report",
+            "# Model-Family Comparison Report",
             "",
             "## Purpose",
             "",
             "This report compares LightGBM, XGBoost, and CatBoost candidates under "
-            "the same Model v2 data flow and business alert-rate constraint.",
+            "the same data flow and business alert-rate constraint.",
             "",
             "## Safety Scope",
             "",
             "- `/predict` remains unchanged.",
-            "- v1 artifacts remain unchanged.",
-            "- v2 artifacts are not written.",
+            "- legacy LightGBM artifacts remain unchanged.",
+            "- candidate artifacts are not written.",
             "- Production threshold files are not modified.",
-            "- Model v2 is not promoted by this experiment.",
+            "- The candidate model is not promoted by this experiment.",
             "- `src/fraud_detection/training/train_lightgbm.py` remains unchanged.",
             "",
             "## Benchmark",
@@ -187,7 +187,7 @@ def _format(value: Any) -> str:
 def main() -> int:
     result = generate_model_family_comparison_report()
     print(
-        "Model v2 model-family comparison report written to "
+        "model-family comparison report written to "
         f"{result['output_path']}."
     )
     return 0

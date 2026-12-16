@@ -12,14 +12,14 @@ from fraud_detection.training.catboost_training import (
     align_categorical_features_for_lightgbm,
     load_transaction_identity_dataset,
     prepare_time_based_train_val_test_split,
-    run_training_pipeline_v2_dry_run,
+    inspect_lightgbm_experiment_features,
 )
 from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
 
 
 def run_data_flow_smoke_check() -> dict[str, Any]:
     """
-    Run the v2 real-data flow without training or artifact writes.
+    Run the CatBoost real-data flow without training or artifact writes.
 
     The flow is:
     raw transaction + identity parquet -> left merge -> time split ->
@@ -28,7 +28,7 @@ def run_data_flow_smoke_check() -> dict[str, Any]:
 
     merged = load_transaction_identity_dataset()
     splits = prepare_time_based_train_val_test_split(merged)
-    dry_run_summary = run_training_pipeline_v2_dry_run(
+    dry_run_summary = inspect_lightgbm_experiment_features(
         X_train=splits["X_train"],
         y_train=splits["y_train"],
         X_val=splits["X_val"],
@@ -37,19 +37,19 @@ def run_data_flow_smoke_check() -> dict[str, Any]:
         y_test=splits["y_test"],
     )
     transformer = CatBoostFeatureTransformer()
-    X_train_v2 = transformer.fit_transform(splits["X_train"])
-    X_val_v2 = transformer.transform(splits["X_val"])
-    X_test_v2 = transformer.transform(splits["X_test"])
+    X_train_transformed = transformer.fit_transform(splits["X_train"])
+    X_val_transformed = transformer.transform(splits["X_val"])
+    X_test_transformed = transformer.transform(splits["X_test"])
     columns_match = (
-        list(X_train_v2.columns) == list(X_val_v2.columns) == list(X_test_v2.columns)
+        list(X_train_transformed.columns) == list(X_val_transformed.columns) == list(X_test_transformed.columns)
     )
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_v2.columns
+        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
     ]
     aligned_train, aligned_val, aligned_test = align_categorical_features_for_lightgbm(
-        X_train=X_train_v2,
-        X_val=X_val_v2,
-        X_test=X_test_v2,
+        X_train=X_train_transformed,
+        X_val=X_val_transformed,
+        X_test=X_test_transformed,
         categorical_cols=categorical_cols,
     )
     category_alignment_warnings = _category_alignment_warnings(
@@ -73,7 +73,7 @@ def run_data_flow_smoke_check() -> dict[str, Any]:
         },
         "feature_count": int(dry_run_summary["feature_count"]),
         "numeric_feature_count": int(
-            len(X_train_v2.select_dtypes(include=["number", "bool"]).columns)
+            len(X_train_transformed.select_dtypes(include=["number", "bool"]).columns)
         ),
         "categorical_feature_count": int(len(categorical_cols)),
         "train_val_test_feature_columns_match": columns_match,
@@ -87,10 +87,10 @@ def main() -> int:
     try:
         summary = run_data_flow_smoke_check()
     except Exception as exc:
-        print(f"Model v2 data flow smoke check failed: {exc}", file=sys.stderr)
+        print(f"data flow smoke check failed: {exc}", file=sys.stderr)
         return 1
 
-    print("Model v2 data flow smoke check summary:")
+    print("data flow smoke check summary:")
     pprint(summary)
     return 0
 

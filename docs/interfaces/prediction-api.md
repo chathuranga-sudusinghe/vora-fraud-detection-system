@@ -8,7 +8,7 @@ The Vora Fraud Detection System API provides a FastAPI REST interface for fraud 
 
 The current API serves:
 
-- Model v1 LightGBM predictions through `POST /predict`
+- LightGBM predictions through `POST /predict`
 - CatBoost predictions through `POST /predict/catboost`
 - Prometheus-compatible metrics through `GET /metrics/`
 
@@ -46,7 +46,7 @@ Response:
 
 ### POST /predict
 
-Model v1 fraud prediction endpoint.
+LightGBM fraud prediction endpoint.
 
 Model family: LightGBM
 
@@ -126,7 +126,7 @@ Example response:
   "fraud_probability": 0.039,
   "fraud_prediction": 0,
   "threshold": 0.1,
-  "model_version": "v2",
+  "model_version": "catboost-20261216T140000Z-0123abcd",
   "model_family": "catboost",
   "feature_count": 831
 }
@@ -136,7 +136,7 @@ Error response:
 
 ```json
 {
-  "detail": "Model v2 prediction error"
+  "detail": "CatBoost prediction error"
 }
 ```
 
@@ -163,7 +163,7 @@ Note: `GET /metrics` may redirect to `GET /metrics/`.
 File-based API metric logging is implemented in:
 
 ```text
-ml/monitoring/metrics_file_logger.py
+src/fraud_detection/serving/telemetry/metrics_file_logger.py
 ```
 
 Prediction metric events are written to:

@@ -1,13 +1,13 @@
 from fraud_detection.reports import generate_model_family_comparison_report as report_script
 
 
-def test_generate_model_v2_model_family_comparison_report_is_non_artifact_workflow(
+def test_generate_catboost_model_family_comparison_report_is_non_artifact_workflow(
     tmp_path,
     monkeypatch,
 ):
     monkeypatch.setattr(
         report_script,
-        "run_model_v2_model_family_comparison_experiment",
+        "run_model_family_comparison_experiment",
         _fake_family_summary,
     )
     output_path = tmp_path / "family_report.md"
@@ -19,7 +19,7 @@ def test_generate_model_v2_model_family_comparison_report_is_non_artifact_workfl
     assert result["artifacts_written"] is False
     assert result["best_policy"]["model_family"] == "lightgbm"
     report = output_path.read_text(encoding="utf-8")
-    assert "# Model v2 Model-Family Comparison Report" in report
+    assert "# Model-Family Comparison Report" in report
     assert "Candidate Availability" in report
     assert "Best Policy Under Alert Constraint" in report
     assert "missing xgboost" in report
@@ -70,7 +70,7 @@ def _fake_family_summary():
             },
             {
                 "model_family": "xgboost",
-                "candidate": "xgboost_default_v2",
+                "candidate": "xgboost_default",
                 "status": "skipped",
                 "skip_reason": "missing xgboost",
             },

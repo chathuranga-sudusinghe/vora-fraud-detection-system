@@ -14,13 +14,13 @@ from fraud_detection.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
     align_categorical_features_for_lightgbm,
-    evaluate_predictions_v2,
+    evaluate_candidate_predictions,
     load_transaction_identity_dataset,
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
 from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
-from fraud_detection.training.train_lightgbm_candidate import train_lightgbm_v2
+from fraud_detection.training.train_lightgbm_candidate import fit_lightgbm_candidate
 
 
 PROMOTION_PROMOTE_CANDIDATE = "promote_candidate"
@@ -29,7 +29,7 @@ PROMOTION_DO_NOT_PROMOTE = "do_not_promote"
 
 
 def get_final_policy_candidates() -> list[dict[str, Any]]:
-    """Return fixed Model v2 candidate policies for final validation."""
+    """Return fixed candidate policies for final validation."""
 
     return [
         {
@@ -63,14 +63,14 @@ def get_final_policy_candidates() -> list[dict[str, Any]]:
     ]
 
 
-def run_model_v2_final_policy_validation(
+def run_final_policy_validation(
     *,
     transaction_path=DEFAULT_TRANSACTION_PATH,
     identity_path=DEFAULT_IDENTITY_PATH,
     max_alert_rate: float = MODEL_FAMILY_MAX_ALERT_RATE,
 ) -> dict[str, Any]:
     """
-    Validate final Model v2 candidate policies in memory only.
+    Validate final candidate policies in memory only.
 
     This workflow does not write artifacts, update thresholds, promote models,
     or change production inference behavior.
@@ -83,18 +83,18 @@ def run_model_v2_final_policy_validation(
     splits = prepare_time_based_train_val_test_split(merged)
 
     transformer = CatBoostFeatureTransformer()
-    X_train_v2 = transformer.fit_transform(splits["X_train"])
-    X_val_v2 = transformer.transform(splits["X_val"])
-    X_test_v2 = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_v2, X_val_v2, X_test_v2)
+    X_train_transformed = transformer.fit_transform(splits["X_train"])
+    X_val_transformed = transformer.transform(splits["X_val"])
+    X_test_transformed = transformer.transform(splits["X_test"])
+    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_v2.columns
+        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
     ]
-    X_train_v2, X_val_v2, X_test_v2 = align_categorical_features_for_lightgbm(
-        X_train=X_train_v2,
-        X_val=X_val_v2,
-        X_test=X_test_v2,
+    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
+        X_train=X_train_transformed,
+        X_val=X_val_transformed,
+        X_test=X_test_transformed,
         categorical_cols=categorical_cols,
     )
 
@@ -105,11 +105,11 @@ def run_model_v2_final_policy_validation(
             candidates.append(
                 _train_lightgbm_policy(
                     policy=policy,
-                    X_train=X_train_v2,
+                    X_train=X_train_transformed,
                     y_train=splits["y_train"],
-                    X_val=X_val_v2,
+                    X_val=X_val_transformed,
                     y_val=splits["y_val"],
-                    X_test=X_test_v2,
+                    X_test=X_test_transformed,
                     y_test=splits["y_test"],
                     categorical_cols=categorical_cols,
                 )
@@ -119,11 +119,11 @@ def run_model_v2_final_policy_validation(
                 _train_or_skip_catboost_policy(
                     availability=catboost_availability,
                     policy=policy,
-                    X_train=X_train_v2,
+                    X_train=X_train_transformed,
                     y_train=splits["y_train"],
-                    X_val=X_val_v2,
+                    X_val=X_val_transformed,
                     y_val=splits["y_val"],
-                    X_test=X_test_v2,
+                    X_test=X_test_transformed,
                     y_test=splits["y_test"],
                     categorical_cols=categorical_cols,
                 )
@@ -134,7 +134,7 @@ def run_model_v2_final_policy_validation(
         max_alert_rate=max_alert_rate,
     )
     return {
-        "experiment": "model_v2_final_policy_validation",
+        "experiment": "final_policy_validation",
         "write_artifacts": False,
         "artifacts_written": False,
         "max_alert_rate": max_alert_rate,
@@ -197,7 +197,7 @@ def select_final_policy_decision(
             "Promotion still requires artifact creation, reproducibility checks, "
             "and API integration in separate reviewed changes.",
             "Production monitoring and rollback criteria must be defined before "
-            "serving Model v2 traffic.",
+            "serving traffic with the candidate.",
         ],
         "selected_policy": {
             "candidate": selected["candidate"],
@@ -224,7 +224,7 @@ def _train_lightgbm_policy(
     y_test: pd.Series,
     categorical_cols: list[str],
 ) -> dict[str, Any]:
-    model, val_proba = train_lightgbm_v2(
+    model, val_proba = fit_lightgbm_candidate(
         X_train=X_train,
         y_train=y_train,
         X_val=X_val,
@@ -346,12 +346,12 @@ def _build_trained_policy_result(
         "status": status,
         "execution_device": execution_device,
         "params": params if params is not None else policy["params"],
-        "validation_metrics": evaluate_predictions_v2(
+        "validation_metrics": evaluate_candidate_predictions(
             y_true=y_val,
             y_proba=val_proba,
             threshold=policy["threshold"],
         ),
-        "test_metrics": evaluate_predictions_v2(
+        "test_metrics": evaluate_candidate_predictions(
             y_true=y_test,
             y_proba=test_proba,
             threshold=policy["threshold"],

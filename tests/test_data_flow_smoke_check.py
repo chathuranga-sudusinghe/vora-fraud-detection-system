@@ -49,7 +49,7 @@ def test_smoke_check_runs_merge_split_and_dry_run(monkeypatch):
             "y_test": sorted_df.iloc[17:]["isFraud"],
         }
 
-    def fake_run_training_pipeline_v2_dry_run(**kwargs):
+    def fake_inspect_lightgbm_experiment_features(**kwargs):
         calls.append("dry_run")
         assert len(kwargs["X_train"]) == 14
         assert len(kwargs["X_val"]) == 3
@@ -72,8 +72,8 @@ def test_smoke_check_runs_merge_split_and_dry_run(monkeypatch):
     )
     monkeypatch.setattr(
         smoke_check,
-        "run_training_pipeline_v2_dry_run",
-        fake_run_training_pipeline_v2_dry_run,
+        "inspect_lightgbm_experiment_features",
+        fake_inspect_lightgbm_experiment_features,
     )
 
     summary = smoke_check.run_data_flow_smoke_check()

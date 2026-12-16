@@ -1,16 +1,18 @@
-# Feature Engineering v2 Plan
+# Historical Feature Engineering Proposal
+
+Historical feature-engineering plan. See the [rollback evidence record](../evidence/legacy-rollback-baseline.md) for v0.5.0 and the [review-capacity plan](review-capacity.md#fresh-training-and-evaluation) for the planned v1.0.0 methodology.
 
 ## Purpose
 
-Feature Engineering v2 defines a cleaner, leakage-safe, and production-style feature pipeline for the fraud detection system. The goal is to build a new Model v2 candidate that can be fairly compared against the current LightGBM v1 baseline without changing the existing v1 artifacts or `/predict` behavior.
+The proposal defined a feature pipeline for comparing a new fraud-scoring candidate with the legacy LightGBM baseline. It called for preserving the baseline bundle and `/predict` behavior during the comparison.
 
 Phase 1 is planning and configuration only. No model training, artifact generation, feature-engineering implementation, threshold change, or API behavior change is included in this phase.
 
-## Current v1 Baseline Summary
+## Historical LightGBM Baseline
 
-The current production baseline is the persisted LightGBM v1 model.
+The persisted LightGBM bundle was the serving baseline when the proposal was written.
 
-- Baseline model: LightGBM v1 classifier
+- Baseline model: LightGBM classifier
 - Runtime feature contract: 445 ordered features
 - Runtime artifacts:
   - `model_artifacts/fraud_lgbm_v1.joblib`
@@ -18,9 +20,9 @@ The current production baseline is the persisted LightGBM v1 model.
   - `model_artifacts/feature_columns_v1.json`
   - `model_artifacts/metadata_v1.json`
   - `model_artifacts/threshold_v1.json`
-- Current API behavior: `/predict` uses the persisted v1 transformer, v1 feature contract, v1 model, and v1 threshold.
+- Historical API behavior: `/predict` used the persisted LightGBM transformer, ordered feature contract, model, and threshold.
 
-The known v1 feature-contract issue is that the persisted runtime contract contains 445 features, while fresh current-source feature engineering produces 438 features. Seven UID-related features are currently missing from the fresh source output and are zero-filled for compatibility in the persisted runtime path:
+The persisted runtime contract had 445 features. At the time of the audit, fresh feature engineering produced 438. The compatibility path filled these seven missing UID-related features with zeros:
 
 - `uid_time_to_next`
 - `uid_time_from_prev`
@@ -30,30 +32,30 @@ The known v1 feature-contract issue is that the persisted runtime contract conta
 - `uid_amt_median`
 - `uid_amt_deviation`
 
-This compatibility behavior keeps v1 inference working, but it should not be treated as the long-term feature-engineering design.
+This compatibility behavior keeps legacy LightGBM inference working, but it should not be treated as the long-term feature-engineering design.
 
-## Why v2 Is Needed
+## Motivation for a Separate Feature Pipeline
 
-Feature Engineering v2 is needed to create a reproducible, explicit, and leakage-safe feature contract for future model development.
+The candidate feature pipeline is needed to create a reproducible, explicit, and leakage-safe feature contract for future model development.
 
-The v2 work should address:
+The candidate work should address:
 
-- the mismatch between the persisted v1 contract and fresh source-generated features
+- the mismatch between the persisted LightGBM contract and fresh source-generated features
 - zero-filled UID fallback behavior
 - unclear handling of missing and unseen values
 - future-data leakage risk in time-direction features
 - fragmented one-row pandas transformations in the current inference path
 - a lack of explicit versioned configuration for feature design
 
-The current LightGBM v1 model remains the baseline. Model v2 should be compared against v1, not against Linear Regression.
+The persisted LightGBM bundle was the baseline for the proposed comparison.
 
 ## Raw Input Column Strategy
 
-The v2 pipeline should start from a documented raw input column policy.
+The candidate pipeline should start from a documented raw input column policy.
 
 Columns should be grouped as:
 
-- required raw columns used by every v2 transform
+- required raw columns used by every candidate transform
 - optional raw columns used when present
 - ID columns retained for joins, audits, or traceability but excluded from model training unless explicitly engineered
 - ignored columns that must not become model features
@@ -77,7 +79,7 @@ Categorical missing values:
 Unseen categorical values at inference:
 
 - Map categories not observed during training to `__UNKNOWN__`.
-- Keep unknown handling deterministic and versioned in the v2 transformer.
+- Keep unknown handling deterministic and versioned in the candidate transformer.
 
 ## Feature Engineering Strategy
 
@@ -107,7 +109,7 @@ Frequency encoding:
 - fit frequency maps on training data only
 - apply maps to validation, test, and inference
 - use a deterministic fallback for missing and unknown categories
-- keep frequency maps serialized with the v2 transformer
+- keep frequency maps serialized with the candidate transformer
 
 Categorical encoding:
 
@@ -125,7 +127,7 @@ Numerical transformations:
 
 ## Leakage Prevention Rules
 
-Feature Engineering v2 must follow strict leakage controls:
+The candidate feature pipeline must follow strict leakage controls:
 
 - Use a time-based split.
 - Do not use future information to create training, validation, test, or inference features.
@@ -134,13 +136,13 @@ Feature Engineering v2 must follow strict leakage controls:
 - Do not compute behavioral aggregations over the full dataset before splitting.
 - Keep notebook-derived exploratory features out of the production feature contract unless reimplemented in leakage-safe source code.
 
-## Model v2 Plan
+## Proposed LightGBM Candidate
 
-The first v2 model should be LightGBM.
+The first candidate model should be LightGBM.
 
 LightGBM should remain the main candidate because:
 
-- the current v1 baseline already uses LightGBM
+- the current legacy LightGBM baseline already uses LightGBM
 - it is strong for tabular fraud classification
 - it handles non-linear relationships well
 - it provides fast inference
@@ -151,35 +153,35 @@ Optional later comparisons:
 - XGBoost, if a second gradient-boosted tree baseline is useful
 - CatBoost, if categorical handling and dependency impact are acceptable
 
-Linear Regression should not be used as a baseline. Fraud detection is a binary classification problem with imbalance, non-linear feature interactions, and threshold-driven decisions. The appropriate baseline is the current LightGBM v1 model.
+Linear Regression should not be used as a baseline. Fraud detection is a binary classification problem with imbalance, non-linear feature interactions, and threshold-driven decisions. The appropriate baseline is the historical LightGBM model.
 
-## Future v3 Deep Learning Research Extension
+## Possible Deep Learning Research Extension
 
-Deep Learning is not the v2 baseline. The v2 work should first stabilize the feature contract, train a clean LightGBM v2 model, and compare it fairly against the current LightGBM v1 baseline.
+The proposal called for stabilizing the feature contract, training a LightGBM candidate, and comparing it against the persisted LightGBM baseline before exploring deep learning.
 
-After v2 is stable, a future v3 research extension can explore Deep Learning approaches such as:
+After the candidate is stable, a later research extension can explore Deep Learning approaches such as:
 
 - MLP for tabular features
 - Autoencoder anomaly detection
 - sequence model using UID or card transaction history
 - Transformer, TabTransformer, or FT-Transformer style tabular models
 
-Deep Learning is intentionally delayed until v3 because:
+The proposal deferred deep learning research for these reasons:
 
-- the v2 feature contract must be stable first
+- the candidate feature contract must be stable first
 - LightGBM is stronger and simpler for tabular baseline comparison
 - Deep Learning needs more careful data representation, validation, and latency review
 
 V3 evaluation rules:
 
-- compare against both v1 and v2
+- compare against both the baseline and the candidate
 - use the same time-based split
 - measure PR-AUC, recall, precision, alert rate, and latency
 - do not promote unless the model improves business-relevant fraud metrics and passes production feasibility review
 
 ## Evaluation Plan
 
-Model v2 should be compared against the current LightGBM v1 baseline on the same frozen validation and test windows.
+The proposed comparison used the persisted LightGBM baseline on the same frozen validation and test windows.
 
 Required metrics:
 
@@ -197,18 +199,18 @@ Threshold tuning:
 
 - tune thresholds on validation data only
 - report final metrics on test data using the selected threshold
-- preserve threshold metadata with the v2 artifacts
+- preserve threshold metadata with the candidate artifacts
 
 Latency comparison:
 
-- compare v1 and v2 feature transformation latency
+- compare feature transformation latency for the baseline and candidate
 - compare model inference latency
 - compare total prediction-path latency
 - report p50, p95, and p99 where benchmarked
 
 ## Artifact Versioning Plan
 
-V2 artifacts should be created only after v2 training and evaluation are implemented.
+Candidate artifacts should be created only after the candidate training and evaluation are implemented.
 
 Proposed artifact names:
 
@@ -218,7 +220,7 @@ Proposed artifact names:
 - `model_artifacts/metadata_v2.json`
 - `model_artifacts/threshold_v2.json`
 
-V2 metadata should include:
+Candidate metadata should include:
 
 - model version
 - feature engineering version
@@ -235,27 +237,27 @@ V2 metadata should include:
 
 ## API Integration Plan
 
-The existing `/predict` route should remain on v1 until v2 is explicitly validated and approved.
+The existing `/predict` route should remain on the legacy LightGBM bundle until the candidate is explicitly validated and approved.
 
 Planned integration:
 
-- keep `/predict` using v1 artifacts and v1 threshold
-- add `/predict/v2` later for explicit v2 inference
-- load v2 artifacts separately from v1 artifacts
+- keep `/predict` using legacy LightGBM artifacts and legacy LightGBM threshold
+- add `/predict/v2` later for explicit candidate inference
+- load candidate artifacts separately from legacy LightGBM artifacts
 - keep model-version selection explicit
 - avoid silently replacing the production model
 
 ## Testing Plan
 
-V2 should include tests for:
+The proposal called for tests covering:
 
 - feature contract count, order, and duplicate prevention
 - transformer schema matching the feature contract JSON
-- artifact loading for v2
+- artifact loading for the candidate
 - prediction output shape and probability range
 - API behavior for `/predict/v2` after integration
-- v1 `/predict` regression safety
-- v1 vs v2 comparison reporting
+- regression coverage for the LightGBM `/predict` endpoint
+- baseline and candidate comparison reporting
 - benchmark harness compatibility
 - leakage guardrails for time-based and historical features
 
@@ -263,53 +265,53 @@ V2 should include tests for:
 
 Phase 1: planning and configuration
 
-- add the v2 planning document
-- add the v2 feature-engineering YAML configuration
+- add the candidate planning document
+- add the candidate feature-engineering YAML configuration
 - do not implement, train, or generate artifacts
 
 Phase 2: data and feature audit
 
 - confirm raw, processed, curated, and split data lineage
-- finalize the v2 raw input allowlist
+- finalize the candidate raw input allowlist
 - identify leakage-risk columns and notebook-only features
 
-Phase 3: build Feature Engineering v2
+Phase 3: build the candidate feature pipeline
 
-- implement a separate v2 transformer
+- implement a separate candidate transformer
 - add deterministic preprocessing, encoding, and aggregation behavior
 - add feature contract tests
 
-Phase 4: train Model v2
+Phase 4: train LightGBM candidate
 
-- train LightGBM v2 using the v2 transformer
+- train the LightGBM candidate using the candidate transformer
 - use a time-based split
 - tune thresholds on validation only
 
-Phase 5: evaluate and compare v1 vs v2
+Phase 5: evaluate and compare baseline and candidate
 
-- score v1 and v2 on the same validation and test windows
+- score the baseline and candidate on the same validation and test windows
 - compare quality metrics and latency
 - document tradeoffs
 
-Phase 6: create v2 artifacts
+Phase 6: create candidate artifacts
 
-- save v2 model, transformer, feature contract, threshold, and metadata
-- preserve v1 artifacts unchanged
+- save LightGBM candidate, transformer, feature contract, threshold, and metadata
+- preserve legacy LightGBM artifacts unchanged
 
 Phase 7: API integration
 
-- keep `/predict` on v1
+- keep `/predict` on the legacy LightGBM bundle
 - add `/predict/v2` or another explicit version-selection path
 - add API regression tests
 
 Phase 8: production-readiness review
 
 - review metrics, latency, feature contract, artifacts, tests, and rollback plan
-- decide whether v2 should remain experimental, run in parallel, or be promoted later
+- decide whether the candidate should remain experimental, run in parallel, or be promoted later
 
-Phase 9: optional v3 Deep Learning research extension
+Phase 9: optional deep learning research
 
-- explore Deep Learning only after v2 is stable and evaluated
-- compare any v3 candidate against both v1 and v2
+- explore Deep Learning only after the candidate is stable and evaluated
+- compare any later research candidate against both the baseline and the candidate
 - use the same time-based evaluation split
 - require business-metric improvement and latency/deployment feasibility before promotion

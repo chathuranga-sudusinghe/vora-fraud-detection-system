@@ -1,21 +1,34 @@
 import json
+
 import joblib
 import pandas as pd
-from pathlib import Path
 
-
-ARTIFACT_DIR = Path("model_artifacts")
+from fraud_detection.serving.model_bundles import (
+    LEGACY_LIGHTGBM_MODEL_VERSION,
+    lightgbm_bundle_paths,
+)
 
 
 class FraudPredictor:
     def __init__(self):
-        self.model = joblib.load(ARTIFACT_DIR / "fraud_lgbm_v1.joblib")
-        self.feature_engine = joblib.load(ARTIFACT_DIR / "feature_transformer_v1.joblib")
+        paths = lightgbm_bundle_paths()
+        self.model_version = LEGACY_LIGHTGBM_MODEL_VERSION
+        if "metadata" in paths:
+            with paths["metadata"].open(encoding="utf-8") as f:
+                metadata = json.load(f)
+            version = (
+                metadata.get("model_version") if isinstance(metadata, dict) else None
+            )
+            if not isinstance(version, str) or not version.strip():
+                raise ValueError("LightGBM metadata must identify the model version")
+            self.model_version = version
+        self.model = joblib.load(paths["model"])
+        self.feature_engine = joblib.load(paths["transformer"])
 
-        with open(ARTIFACT_DIR / "threshold_v1.json") as f:
+        with paths["threshold"].open(encoding="utf-8") as f:
             self.threshold = json.load(f)["threshold"]
 
-        with open(ARTIFACT_DIR / "feature_columns_v1.json") as f:
+        with paths["feature_columns"].open(encoding="utf-8") as f:
             self.feature_columns = json.load(f)
 
     def predict(self, input_df: pd.DataFrame) -> pd.DataFrame:

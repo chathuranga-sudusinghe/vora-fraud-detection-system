@@ -17,37 +17,37 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
-from fraud_detection.training.train_lightgbm_candidate import train_lightgbm_v2
 from fraud_detection.evaluation.threshold import find_optimal_threshold
-from fraud_detection.evaluation.threshold_evaluation import evaluate_model_v2_thresholds
-from fraud_detection.evaluation.threshold_selection import select_model_v2_operating_threshold
-
+from fraud_detection.evaluation.threshold_evaluation import evaluate_candidate_thresholds
+from fraud_detection.evaluation.threshold_selection import (
+    select_candidate_operating_threshold,
+)
+from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
 from fraud_detection.paths import workspace_root
-
+from fraud_detection.training.train_lightgbm_candidate import fit_lightgbm_candidate
 
 PROJECT_ROOT = workspace_root()
 RAW_DATA_DIR = PROJECT_ROOT / "lakehouse" / "raw"
-ARTIFACT_DIR = PROJECT_ROOT / "model_artifacts"
+ARTIFACT_DIR = PROJECT_ROOT / "tmp" / "historical-lightgbm-experiment"
 
 DEFAULT_TRANSACTION_PATH = RAW_DATA_DIR / "train_transaction.parquet"
 DEFAULT_IDENTITY_PATH = RAW_DATA_DIR / "train_identity.parquet"
 
-MODEL_V2_PATH = ARTIFACT_DIR / "fraud_lgbm_v2.joblib"
-TRANSFORMER_V2_PATH = ARTIFACT_DIR / "feature_transformer_v2.joblib"
-FEATURE_COLUMNS_V2_PATH = ARTIFACT_DIR / "feature_columns_v2.json"
-METADATA_V2_PATH = ARTIFACT_DIR / "metadata_v2.json"
-THRESHOLD_V2_PATH = ARTIFACT_DIR / "threshold_v2.json"
+EXPERIMENT_MODEL_PATH = ARTIFACT_DIR / "model.joblib"
+EXPERIMENT_TRANSFORMER_PATH = ARTIFACT_DIR / "feature_transformer.joblib"
+EXPERIMENT_FEATURE_COLUMNS_PATH = ARTIFACT_DIR / "feature_columns.json"
+EXPERIMENT_METADATA_PATH = ARTIFACT_DIR / "metadata.json"
+EXPERIMENT_THRESHOLD_PATH = ARTIFACT_DIR / "threshold.json"
 
-V2_ARTIFACT_PATHS = {
-    "model": MODEL_V2_PATH,
-    "transformer": TRANSFORMER_V2_PATH,
-    "feature_columns": FEATURE_COLUMNS_V2_PATH,
-    "metadata": METADATA_V2_PATH,
-    "threshold": THRESHOLD_V2_PATH,
+LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS = {
+    "model": EXPERIMENT_MODEL_PATH,
+    "transformer": EXPERIMENT_TRANSFORMER_PATH,
+    "feature_columns": EXPERIMENT_FEATURE_COLUMNS_PATH,
+    "metadata": EXPERIMENT_METADATA_PATH,
+    "threshold": EXPERIMENT_THRESHOLD_PATH,
 }
 
-KNOWN_V1_ARTIFACT_NAMES = {
+LEGACY_LIGHTGBM_ARTIFACT_NAMES = {
     "fraud_lgbm_v1.joblib",
     "feature_transformer_v1.joblib",
     "feature_columns_v1.json",
@@ -64,7 +64,7 @@ TRANSACTION_ID_COLUMN = "TransactionID"
 
 
 def load_full_dataset(dataset_path: str | Path) -> pd.DataFrame:
-    """Load a full v2 training dataset from a supplied CSV or Parquet path."""
+    """Load a full training dataset from a supplied CSV or Parquet path."""
 
     path = Path(dataset_path)
     if not path.exists():
@@ -77,7 +77,7 @@ def load_full_dataset(dataset_path: str | Path) -> pd.DataFrame:
         return pd.read_csv(path)
     else:
         raise ValueError(
-            f"Unsupported dataset file type for v2 training data: {suffix}. "
+            f"Unsupported dataset file type for training data: {suffix}. "
             "Expected .parquet or .csv."
         )
 
@@ -109,9 +109,7 @@ def merge_transaction_identity(
     """
 
     if id_column not in transaction_df.columns:
-        raise ValueError(
-            f"Missing merge key in transaction dataset: {id_column}"
-        )
+        raise ValueError(f"Missing merge key in transaction dataset: {id_column}")
     if id_column not in identity_df.columns:
         raise ValueError(f"Missing merge key in identity dataset: {id_column}")
     if target_column not in transaction_df.columns:
@@ -132,11 +130,11 @@ def validate_time_split_required_columns(
     time_column: str = TIME_COLUMN,
     target_column: str = TARGET_COLUMN,
 ) -> None:
-    """Validate columns required for deterministic time-based v2 splitting."""
+    """Validate columns required for deterministic time-based splitting."""
 
     missing = [col for col in [time_column, target_column] if col not in df.columns]
     if missing:
-        raise ValueError(f"Missing required v2 split columns: {missing}")
+        raise ValueError(f"Missing required chronological split columns: {missing}")
 
 
 def sort_by_transaction_time(
@@ -147,7 +145,7 @@ def sort_by_transaction_time(
     """Return a stable TransactionDT-sorted copy without shuffling."""
 
     if time_column not in df.columns:
-        raise ValueError(f"Missing required v2 split columns: ['{time_column}']")
+        raise ValueError(f"Missing required chronological split columns: ['{time_column}']")
 
     return df.sort_values(time_column, kind="mergesort").reset_index(drop=True)
 
@@ -173,14 +171,14 @@ def split_by_time_order(
     sorted_df = sort_by_transaction_time(df, time_column=time_column)
     row_count = len(sorted_df)
     if row_count < 3:
-        raise ValueError("Time-based v2 split requires at least 3 rows.")
+        raise ValueError("Time-based split requires at least 3 rows.")
 
     train_end = int(row_count * train_ratio)
     val_end = train_end + int(row_count * val_ratio)
 
     if train_end == 0 or val_end == train_end or val_end >= row_count:
         raise ValueError(
-            "Time-based v2 split ratios produced an empty train, validation, "
+            "Time-based split ratios produced an empty train, validation, "
             "or test split."
         )
 
@@ -198,7 +196,7 @@ def separate_target(
     """Separate model features from the fraud target column."""
 
     if target_column not in df.columns:
-        raise ValueError(f"Missing target column for v2 training: {target_column}")
+        raise ValueError(f"Missing target column for training: {target_column}")
 
     X = df.drop(columns=[target_column])
     y = df[target_column].copy()
@@ -214,7 +212,7 @@ def prepare_time_based_train_val_test_split(
     time_column: str = TIME_COLUMN,
     target_column: str = TARGET_COLUMN,
 ) -> dict[str, pd.DataFrame | pd.Series]:
-    """Prepare X/y train, validation, and test splits for v2 dry-run/training."""
+    """Prepare X/y train, validation, and test splits for feature checks and training."""
 
     train_df, val_df, test_df = split_by_time_order(
         df,
@@ -238,22 +236,22 @@ def prepare_time_based_train_val_test_split(
     }
 
 
-def validate_v2_artifact_paths(artifact_paths: dict[str, Path]) -> None:
-    """Prevent v2 pipeline code from targeting persisted v1 artifact files."""
+def validate_experiment_artifact_paths(artifact_paths: dict[str, Path]) -> None:
+    """Protect the persisted LightGBM baseline artifacts."""
 
     for name, path in artifact_paths.items():
         artifact_path = Path(path)
         artifact_name = artifact_path.name
         artifact_stem = artifact_path.stem
 
-        if artifact_name in KNOWN_V1_ARTIFACT_NAMES or artifact_stem.endswith("_v1"):
+        if artifact_name in LEGACY_LIGHTGBM_ARTIFACT_NAMES or artifact_stem.endswith("_v1"):
             raise ValueError(
-                f"Unsafe v2 artifact path for {name}: {artifact_path}. "
-                "V2 training must not write or target v1 artifacts."
+                f"Unsafe experiment artifact path for {name}: {artifact_path}. "
+                "Candidate training must not write or target legacy LightGBM artifacts."
             )
 
 
-def run_training_pipeline_v2_dry_run(
+def inspect_lightgbm_experiment_features(
     X_train: pd.DataFrame,
     y_train: pd.Series,
     X_val: pd.DataFrame,
@@ -265,14 +263,14 @@ def run_training_pipeline_v2_dry_run(
     transformer: CatBoostFeatureTransformer | None = None,
 ) -> dict[str, Any]:
     """
-    Exercise the v2 feature pipeline without training or writing artifacts.
+    Exercise the CatBoost feature pipeline without training or writing artifacts.
 
     This function is intentionally in-memory and dry-run only. It exists to make
-    the future v2 training pipeline testable before model training is enabled.
+    the future training pipeline testable before model training is enabled.
     """
 
-    selected_artifact_paths = artifact_paths or V2_ARTIFACT_PATHS
-    validate_v2_artifact_paths(selected_artifact_paths)
+    selected_artifact_paths = artifact_paths or LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS
+    validate_experiment_artifact_paths(selected_artifact_paths)
     _validate_xy_lengths(X_train, y_train, "train")
     _validate_xy_lengths(X_val, y_val, "val")
 
@@ -280,15 +278,15 @@ def run_training_pipeline_v2_dry_run(
         _validate_xy_lengths(X_test, y_test, "test")
 
     feature_transformer = transformer or CatBoostFeatureTransformer()
-    X_train_v2 = feature_transformer.fit_transform(X_train)
-    X_val_v2 = feature_transformer.transform(X_val)
-    X_test_v2 = feature_transformer.transform(X_test) if X_test is not None else None
+    X_train_transformed = feature_transformer.fit_transform(X_train)
+    X_val_transformed = feature_transformer.transform(X_val)
+    X_test_transformed = feature_transformer.transform(X_test) if X_test is not None else None
 
     summary: dict[str, Any] = {
-        "feature_engineering_version": "v2",
+        "feature_engineering_version": "catboost_features",
         "transformer_class": feature_transformer.__class__.__name__,
-        "train_shape": tuple(X_train_v2.shape),
-        "val_shape": tuple(X_val_v2.shape),
+        "train_shape": tuple(X_train_transformed.shape),
+        "val_shape": tuple(X_val_transformed.shape),
         "feature_count": len(feature_transformer.feature_names_),
         "feature_names": list(feature_transformer.feature_names_),
         "artifact_paths": {
@@ -297,13 +295,13 @@ def run_training_pipeline_v2_dry_run(
         "would_write_artifacts": False,
     }
 
-    if X_test_v2 is not None:
-        summary["test_shape"] = tuple(X_test_v2.shape)
+    if X_test_transformed is not None:
+        summary["test_shape"] = tuple(X_test_transformed.shape)
 
     return summary
 
 
-def run_training_pipeline_v2(
+def run_lightgbm_experiment(
     *,
     transaction_path: str | Path = DEFAULT_TRANSACTION_PATH,
     identity_path: str | Path = DEFAULT_IDENTITY_PATH,
@@ -312,14 +310,25 @@ def run_training_pipeline_v2(
     target_recall: float = 0.95,
 ) -> dict[str, Any]:
     """
-    Train the first LightGBM Model v2 using the safe v2 data flow.
+    Train a LightGBM candidate on the chronological splits.
 
     Artifacts are not written unless ``write_artifacts=True``. When writing is
-    enabled, only explicit v2 artifact paths are allowed.
+    enabled, only explicit experiment artifact paths are allowed.
     """
 
-    selected_artifact_paths = artifact_paths or V2_ARTIFACT_PATHS
-    validate_v2_artifact_paths(selected_artifact_paths)
+    selected_artifact_paths = artifact_paths or LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS
+    validate_experiment_artifact_paths(selected_artifact_paths)
+    if write_artifacts:
+        scratch_root = (PROJECT_ROOT / "tmp").resolve()
+        if artifact_paths is None or any(
+            not Path(path).resolve().is_relative_to(scratch_root)
+            for path in selected_artifact_paths.values()
+        ):
+            raise ValueError(
+                "Historical LightGBM experiments require explicit output paths under tmp/."
+            )
+        if any(path.exists() for path in selected_artifact_paths.values()):
+            raise FileExistsError("Choose a fresh output directory for the experiment.")
 
     merged = load_transaction_identity_dataset(
         transaction_path=transaction_path,
@@ -328,28 +337,28 @@ def run_training_pipeline_v2(
     splits = prepare_time_based_train_val_test_split(merged)
 
     transformer = CatBoostFeatureTransformer()
-    X_train_v2 = transformer.fit_transform(splits["X_train"])
-    X_val_v2 = transformer.transform(splits["X_val"])
-    X_test_v2 = transformer.transform(splits["X_test"])
+    X_train_transformed = transformer.fit_transform(splits["X_train"])
+    X_val_transformed = transformer.transform(splits["X_val"])
+    X_test_transformed = transformer.transform(splits["X_test"])
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_v2.columns
+        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
     ]
-    validate_feature_columns_match(X_train_v2, X_val_v2, X_test_v2)
-    X_train_v2, X_val_v2, X_test_v2 = align_categorical_features_for_lightgbm(
-        X_train=X_train_v2,
-        X_val=X_val_v2,
-        X_test=X_test_v2,
+    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
+    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
+        X_train=X_train_transformed,
+        X_val=X_val_transformed,
+        X_test=X_test_transformed,
         categorical_cols=categorical_cols,
     )
-    model, val_proba = train_lightgbm_v2(
-        X_train=X_train_v2,
+    model, val_proba = fit_lightgbm_candidate(
+        X_train=X_train_transformed,
         y_train=splits["y_train"],
-        X_val=X_val_v2,
+        X_val=X_val_transformed,
         y_val=splits["y_val"],
         categorical_cols=categorical_cols,
     )
-    test_proba = model.predict_proba(X_test_v2)[:, 1]
+    test_proba = model.predict_proba(X_test_transformed)[:, 1]
 
     threshold = float(
         find_optimal_threshold(
@@ -358,40 +367,40 @@ def run_training_pipeline_v2(
             target_recall=target_recall,
         )
     )
-    validation_metrics = evaluate_predictions_v2(
+    validation_metrics = evaluate_candidate_predictions(
         y_true=splits["y_val"],
         y_proba=val_proba,
         threshold=threshold,
     )
-    test_metrics = evaluate_predictions_v2(
+    test_metrics = evaluate_candidate_predictions(
         y_true=splits["y_test"],
         y_proba=test_proba,
         threshold=threshold,
     )
-    threshold_selection = select_model_v2_operating_threshold(
+    threshold_selection = select_candidate_operating_threshold(
         y_true=splits["y_val"],
         y_proba=val_proba,
     )
     validation_threshold_comparison = threshold_selection[
         "threshold_comparison"
     ].to_dict(orient="records")
-    test_threshold_comparison = evaluate_model_v2_thresholds(
+    test_threshold_comparison = evaluate_candidate_thresholds(
         y_true=splits["y_test"],
         y_proba=test_proba,
     ).to_dict(orient="records")
 
     summary: dict[str, Any] = {
-        "feature_engineering_version": "v2",
-        "model_version": "v2",
+        "feature_engineering_version": "catboost_features",
+        "model_version": "lightgbm_feature_experiment",
         "model_type": "lightgbm",
         "transformer_class": transformer.__class__.__name__,
-        "train_shape": tuple(X_train_v2.shape),
-        "val_shape": tuple(X_val_v2.shape),
-        "test_shape": tuple(X_test_v2.shape),
+        "train_shape": tuple(X_train_transformed.shape),
+        "val_shape": tuple(X_val_transformed.shape),
+        "test_shape": tuple(X_test_transformed.shape),
         "feature_count": len(transformer.feature_names_),
         "feature_names": list(transformer.feature_names_),
-        "numeric_feature_count": int(
-            len(X_train_v2.select_dtypes(include=["number", "bool"]).columns)
+        "numeric_feature_count": len(
+            X_train_transformed.select_dtypes(include=["number", "bool"]).columns
         ),
         "categorical_feature_count": len(categorical_cols),
         "train_val_test_feature_columns_match": True,
@@ -415,7 +424,7 @@ def run_training_pipeline_v2(
     }
 
     if write_artifacts:
-        _write_v2_artifacts(
+        _write_experiment_artifacts(
             model=model,
             transformer=transformer,
             threshold=threshold,
@@ -442,7 +451,7 @@ def validate_feature_columns_match(
     for split_name, columns in mismatches.items():
         if columns != train_columns:
             raise ValueError(
-                f"V2 {split_name} feature columns do not match train columns."
+                f"{split_name} feature columns do not match train columns."
             )
 
 
@@ -488,12 +497,12 @@ def align_categorical_features_for_lightgbm(
     return X_train, X_val, X_test
 
 
-def evaluate_predictions_v2(
+def evaluate_candidate_predictions(
     y_true: pd.Series,
     y_proba: Any,
     threshold: float,
 ) -> dict[str, Any]:
-    """Compute v2 binary-classification metrics including PR-AUC."""
+    """Compute binary-classification metrics including PR-AUC."""
 
     y_proba_array = np.asarray(y_proba)
     y_pred = (y_proba_array >= threshold).astype(int)
@@ -519,8 +528,7 @@ def evaluate_predictions_v2(
 def _validate_xy_lengths(X: pd.DataFrame, y: pd.Series, split_name: str) -> None:
     if len(X) != len(y):
         raise ValueError(
-            f"X_{split_name} and y_{split_name} length mismatch: "
-            f"{len(X)} != {len(y)}"
+            f"X_{split_name} and y_{split_name} length mismatch: {len(X)} != {len(y)}"
         )
 
 
@@ -531,13 +539,13 @@ def _validate_split_ratios(
 ) -> None:
     ratios = [train_ratio, val_ratio, test_ratio]
     if any(ratio <= 0 for ratio in ratios):
-        raise ValueError("V2 split ratios must all be positive.")
+        raise ValueError("Chronological split ratios must all be positive.")
 
     if abs(sum(ratios) - 1.0) > 1e-9:
-        raise ValueError("V2 split ratios must sum to 1.0.")
+        raise ValueError("Chronological split ratios must sum to 1.0.")
 
 
-def _write_v2_artifacts(
+def _write_experiment_artifacts(
     *,
     model: Any,
     transformer: CatBoostFeatureTransformer,
@@ -545,8 +553,9 @@ def _write_v2_artifacts(
     summary: dict[str, Any],
     artifact_paths: dict[str, Path],
 ) -> None:
-    validate_v2_artifact_paths(artifact_paths)
-    ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
+    validate_experiment_artifact_paths(artifact_paths)
+    for path in artifact_paths.values():
+        path.parent.mkdir(parents=True, exist_ok=True)
 
     joblib.dump(model, artifact_paths["model"])
     joblib.dump(transformer, artifact_paths["transformer"])

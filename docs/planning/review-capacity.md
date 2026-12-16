@@ -1,6 +1,6 @@
 # Fraud review capacity integration
 
-Target release: Vora Fraud Detection System `v1.0.0`. Status: design proposal under [#88](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-ml-system/issues/88). This adapts the Owner's [fraud review-capacity research](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/blob/5d518fb47d556df78c362d33d2b9d120f44eb1fc/README.md) to Vora. Existing models and historical evidence supply the comparison baseline.
+Target release: Vora Fraud Detection System `v1.0.0`. Status: design proposal under [#88](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/88). This adapts the Owner's [fraud review-capacity research](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/blob/5d518fb47d556df78c362d33d2b9d120f44eb1fc/README.md) to Vora. Existing models and historical evidence supply the comparison baseline.
 
 ## Research finding and Vora choice
 

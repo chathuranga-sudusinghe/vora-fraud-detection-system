@@ -1,25 +1,6 @@
-import json
-import joblib
 import pandas as pd
-from pathlib import Path
 
-from fraud_detection.paths import workspace_root
-
-# ----------------------------------
-# Load Artifacts
-# ----------------------------------
-PROJECT_ROOT = workspace_root()
-ARTIFACT_DIR = PROJECT_ROOT / "model_artifacts"
-
-MODEL_VERSION = "v1"
-
-model = joblib.load(ARTIFACT_DIR / f"fraud_lgbm_{MODEL_VERSION}.pkl")
-
-with open(ARTIFACT_DIR / f"threshold_{MODEL_VERSION}.json") as f:
-    threshold = json.load(f)["threshold"]
-
-with open(ARTIFACT_DIR / f"feature_columns_{MODEL_VERSION}.json") as f:
-    feature_columns = json.load(f)
+from fraud_detection.serving.predict_lightgbm import FraudPredictor
 
 # ----------------------------------
 # Preprocessing
@@ -34,19 +15,8 @@ def apply_preprocessing(df: pd.DataFrame) -> pd.DataFrame:
 # Prediction Function
 # ----------------------------------
 def predict(input_dict: dict) -> dict:
-    df = pd.DataFrame([input_dict])
-
-    # Ensure feature order
-    df = df[feature_columns]
-
-    # Apply preprocessing
-    df = apply_preprocessing(df)
-
-    # Predict
-    prob = model.predict_proba(df)[:, 1][0]
-    prediction = int(prob >= threshold)
-
+    result = FraudPredictor().predict(pd.DataFrame([input_dict])).iloc[0]
     return {
-        "fraud_probability": float(prob),
-        "prediction": prediction
+        "fraud_probability": float(result["fraud_probability"]),
+        "prediction": int(result["fraud_prediction"]),
     }

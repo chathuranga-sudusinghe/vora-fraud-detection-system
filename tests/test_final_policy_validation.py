@@ -5,7 +5,7 @@ from fraud_detection.experiments.final_policy_validation import (
     PROMOTION_DO_NOT_PROMOTE,
     PROMOTION_PROMOTE_CANDIDATE,
     get_final_policy_candidates,
-    run_model_v2_final_policy_validation,
+    run_final_policy_validation,
     select_final_policy_decision,
 )
 
@@ -125,11 +125,11 @@ def test_final_policy_validation_is_non_artifact_workflow(monkeypatch):
     )
     monkeypatch.setattr(
         final_validation,
-        "train_lightgbm_v2",
+        "fit_lightgbm_candidate",
         lambda **kwargs: (FakeModel([0.05, 0.80, 0.30, 0.90]), [0.05, 0.80, 0.30, 0.90]),
     )
 
-    summary = run_model_v2_final_policy_validation()
+    summary = run_final_policy_validation()
 
     assert summary["write_artifacts"] is False
     assert summary["artifacts_written"] is False

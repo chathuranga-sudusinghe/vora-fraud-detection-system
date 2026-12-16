@@ -3,20 +3,20 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-import fraud_detection.training.catboost_training as training_pipeline_v2
+import fraud_detection.training.catboost_training as lightgbm_experiment
 from fraud_detection.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
-    KNOWN_V1_ARTIFACT_NAMES,
-    V2_ARTIFACT_PATHS,
+    LEGACY_LIGHTGBM_ARTIFACT_NAMES,
+    LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS,
     load_full_dataset,
     load_transaction_identity_dataset,
     merge_transaction_identity,
     prepare_time_based_train_val_test_split,
-    run_training_pipeline_v2,
-    run_training_pipeline_v2_dry_run,
+    run_lightgbm_experiment,
+    inspect_lightgbm_experiment_features,
     split_by_time_order,
-    validate_v2_artifact_paths,
+    validate_experiment_artifact_paths,
 )
 
 
@@ -42,7 +42,7 @@ def make_target() -> pd.Series:
 
 
 def run_dry_run() -> dict:
-    return run_training_pipeline_v2_dry_run(
+    return inspect_lightgbm_experiment_features(
         X_train=make_frame(),
         y_train=make_target(),
         X_val=make_frame(offset=10),
@@ -99,10 +99,10 @@ def make_identity_frame() -> pd.DataFrame:
     )
 
 
-def test_dry_run_uses_feature_engineering_v2():
+def test_dry_run_uses_catboost_transformer():
     summary = run_dry_run()
 
-    assert summary["feature_engineering_version"] == "v2"
+    assert summary["feature_engineering_version"] == "catboost_features"
     assert summary["transformer_class"] == "CatBoostFeatureTransformer"
 
 
@@ -120,41 +120,42 @@ def test_feature_count_equals_feature_names_length():
     assert summary["feature_count"] == len(summary["feature_names"])
 
 
-def test_artifact_paths_are_v2_paths():
+def test_artifact_paths_match_the_lightgbm_experiment():
     summary = run_dry_run()
 
     assert summary["artifact_paths"]
-    for path in summary["artifact_paths"].values():
-        assert "_v2" in Path(path).stem
+    assert summary["artifact_paths"] == {
+        name: str(path) for name, path in LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS.items()
+    }
 
 
-def test_no_v1_artifact_paths_are_used():
+def test_no_legacy_lightgbm_artifact_paths_are_used():
     summary = run_dry_run()
 
     artifact_names = {Path(path).name for path in summary["artifact_paths"].values()}
-    assert artifact_names.isdisjoint(KNOWN_V1_ARTIFACT_NAMES)
+    assert artifact_names.isdisjoint(LEGACY_LIGHTGBM_ARTIFACT_NAMES)
 
 
-def test_safety_guard_rejects_v1_artifact_names():
+def test_safety_guard_rejects_legacy_lightgbm_artifact_names():
     unsafe_paths = {
         "model": Path("model_artifacts/fraud_lgbm_v1.joblib"),
-        **{name: path for name, path in V2_ARTIFACT_PATHS.items() if name != "model"},
+        **{name: path for name, path in LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS.items() if name != "model"},
     }
 
-    with pytest.raises(ValueError, match="must not write or target v1 artifacts"):
-        validate_v2_artifact_paths(unsafe_paths)
+    with pytest.raises(ValueError, match="must not write or target legacy LightGBM artifacts"):
+        validate_experiment_artifact_paths(unsafe_paths)
 
 
 def test_dry_run_does_not_write_artifact_files(tmp_path):
     artifact_paths = {
-        "model": tmp_path / "fraud_lgbm_v2.joblib",
-        "transformer": tmp_path / "feature_transformer_v2.joblib",
-        "feature_columns": tmp_path / "feature_columns_v2.json",
-        "metadata": tmp_path / "metadata_v2.json",
-        "threshold": tmp_path / "threshold_v2.json",
+        "model": tmp_path / "model.joblib",
+        "transformer": tmp_path / "feature_transformer.joblib",
+        "feature_columns": tmp_path / "feature_columns.json",
+        "metadata": tmp_path / "metadata.json",
+        "threshold": tmp_path / "threshold.json",
     }
 
-    summary = run_training_pipeline_v2_dry_run(
+    summary = inspect_lightgbm_experiment_features(
         X_train=make_frame(),
         y_train=make_target(),
         X_val=make_frame(offset=10),
@@ -176,10 +177,10 @@ def test_target_and_transaction_id_do_not_leak_into_feature_names():
     assert "TransactionID" not in summary["feature_names"]
 
 
-def test_v1_predict_behavior_is_not_touched_by_module():
+def test_legacy_lightgbm_predict_behavior_is_not_touched_by_module():
     summary = run_dry_run()
 
-    assert "planned_v2_route" not in summary
+    assert "planned_route" not in summary
     assert all("/predict" not in path for path in summary["artifact_paths"].values())
 
 
@@ -238,7 +239,7 @@ def test_split_sizes_are_deterministic_with_default_ratios():
 def test_prepared_time_split_is_compatible_with_dry_run():
     splits = prepare_time_based_train_val_test_split(make_unsorted_full_dataset())
 
-    summary = run_training_pipeline_v2_dry_run(
+    summary = inspect_lightgbm_experiment_features(
         X_train=splits["X_train"],
         y_train=splits["y_train"],
         X_val=splits["X_val"],
@@ -359,7 +360,7 @@ def test_load_transaction_identity_dataset_uses_default_paths(monkeypatch):
         raise AssertionError(f"Unexpected path: {path}")
 
     monkeypatch.setattr(
-        training_pipeline_v2,
+        lightgbm_experiment,
         "load_full_dataset",
         fake_load_full_dataset,
     )
@@ -399,7 +400,7 @@ class FakeModel:
         return pd.DataFrame({0: [1 - p for p in probabilities], 1: probabilities}).to_numpy()
 
 
-def fake_train_lightgbm_v2(
+def fake_fit_lightgbm_candidate(
     X_train,
     y_train,
     X_val,
@@ -422,12 +423,12 @@ def install_training_monkeypatches(monkeypatch):
     threshold_calls = []
 
     monkeypatch.setattr(
-        training_pipeline_v2,
+        lightgbm_experiment,
         "load_transaction_identity_dataset",
         lambda transaction_path=DEFAULT_TRANSACTION_PATH,
         identity_path=DEFAULT_IDENTITY_PATH: make_unsorted_full_dataset(),
     )
-    monkeypatch.setattr(training_pipeline_v2, "train_lightgbm_v2", fake_train_lightgbm_v2)
+    monkeypatch.setattr(lightgbm_experiment, "fit_lightgbm_candidate", fake_fit_lightgbm_candidate)
 
     def fake_find_optimal_threshold(y_true, y_proba, target_recall=0.95):
         threshold_calls.append(
@@ -440,55 +441,56 @@ def install_training_monkeypatches(monkeypatch):
         return 0.5
 
     monkeypatch.setattr(
-        training_pipeline_v2,
+        lightgbm_experiment,
         "find_optimal_threshold",
         fake_find_optimal_threshold,
     )
     return threshold_calls
 
 
-def test_training_pipeline_v2_default_does_not_write_artifacts(monkeypatch):
+def test_lightgbm_experiment_default_does_not_write_artifacts(monkeypatch):
     install_training_monkeypatches(monkeypatch)
 
-    summary = run_training_pipeline_v2()
+    summary = run_lightgbm_experiment()
 
     assert summary["would_write_artifacts"] is False
     assert summary["artifacts_written"] is False
 
 
-def test_training_pipeline_v2_uses_v2_artifact_paths(monkeypatch):
+def test_lightgbm_experiment_reports_its_artifact_paths(monkeypatch):
     install_training_monkeypatches(monkeypatch)
 
-    summary = run_training_pipeline_v2()
+    summary = run_lightgbm_experiment()
 
-    for path in summary["artifact_paths"].values():
-        assert "_v2" in Path(path).stem
+    assert summary["artifact_paths"] == {
+        name: str(path) for name, path in LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS.items()
+    }
 
 
-def test_training_pipeline_v2_rejects_v1_artifact_paths(monkeypatch):
+def test_lightgbm_experiment_rejects_legacy_lightgbm_artifact_paths(monkeypatch):
     install_training_monkeypatches(monkeypatch)
     unsafe_paths = {
         "model": Path("model_artifacts/fraud_lgbm_v1.joblib"),
-        **{name: path for name, path in V2_ARTIFACT_PATHS.items() if name != "model"},
+        **{name: path for name, path in LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS.items() if name != "model"},
     }
 
-    with pytest.raises(ValueError, match="must not write or target v1 artifacts"):
-        run_training_pipeline_v2(artifact_paths=unsafe_paths)
+    with pytest.raises(ValueError, match="must not write or target legacy LightGBM artifacts"):
+        run_lightgbm_experiment(artifact_paths=unsafe_paths)
 
 
-def test_training_pipeline_v2_uses_feature_engineering_v2(monkeypatch):
+def test_lightgbm_experiment_uses_catboost_transformer(monkeypatch):
     install_training_monkeypatches(monkeypatch)
 
-    summary = run_training_pipeline_v2()
+    summary = run_lightgbm_experiment()
 
-    assert summary["feature_engineering_version"] == "v2"
+    assert summary["feature_engineering_version"] == "catboost_features"
     assert summary["transformer_class"] == "CatBoostFeatureTransformer"
 
 
-def test_training_pipeline_v2_threshold_uses_validation_predictions(monkeypatch):
+def test_lightgbm_experiment_threshold_uses_validation_predictions(monkeypatch):
     threshold_calls = install_training_monkeypatches(monkeypatch)
 
-    summary = run_training_pipeline_v2(target_recall=0.9)
+    summary = run_lightgbm_experiment(target_recall=0.9)
 
     assert summary["threshold"] == 0.5
     assert threshold_calls == [
@@ -500,12 +502,12 @@ def test_training_pipeline_v2_threshold_uses_validation_predictions(monkeypatch)
     ]
 
 
-def test_training_pipeline_v2_summary_contains_validation_and_test_metrics(
+def test_lightgbm_experiment_summary_contains_validation_and_test_metrics(
     monkeypatch,
 ):
     install_training_monkeypatches(monkeypatch)
 
-    summary = run_training_pipeline_v2()
+    summary = run_lightgbm_experiment()
 
     for metrics_key in ["validation_metrics", "test_metrics"]:
         metrics = summary[metrics_key]
@@ -526,20 +528,20 @@ def test_training_pipeline_v2_summary_contains_validation_and_test_metrics(
     assert len(summary["test_threshold_comparison"]) == 9
 
 
-def test_training_pipeline_v2_aligns_categorical_features_before_lightgbm(
+def test_lightgbm_experiment_aligns_categorical_features_before_lightgbm(
     monkeypatch,
 ):
     install_training_monkeypatches(monkeypatch)
 
-    summary = run_training_pipeline_v2()
+    summary = run_lightgbm_experiment()
 
     assert summary["categorical_feature_count"] > 0
 
 
-def test_training_pipeline_v2_does_not_touch_predict(monkeypatch):
+def test_lightgbm_experiment_does_not_touch_predict(monkeypatch):
     install_training_monkeypatches(monkeypatch)
 
-    summary = run_training_pipeline_v2()
+    summary = run_lightgbm_experiment()
 
-    assert "planned_v2_route" not in summary
+    assert "planned_route" not in summary
     assert all("/predict" not in path for path in summary["artifact_paths"].values())

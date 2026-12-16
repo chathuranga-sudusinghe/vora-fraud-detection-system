@@ -12,14 +12,14 @@ from fraud_detection.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
     align_categorical_features_for_lightgbm,
-    evaluate_predictions_v2,
+    evaluate_candidate_predictions,
     load_transaction_identity_dataset,
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
 from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
-from fraud_detection.training.train_lightgbm_candidate import train_lightgbm_v2
-from fraud_detection.evaluation.threshold_evaluation import evaluate_model_v2_thresholds
+from fraud_detection.training.train_lightgbm_candidate import fit_lightgbm_candidate
+from fraud_detection.evaluation.threshold_evaluation import evaluate_candidate_thresholds
 
 
 LIGHTGBM_POLICY_SCALE_POS_WEIGHT = 5.0
@@ -93,13 +93,13 @@ def select_best_model_family_policy(
     )
 
 
-def run_model_v2_model_family_comparison_experiment(
+def run_model_family_comparison_experiment(
     *,
     transaction_path=DEFAULT_TRANSACTION_PATH,
     identity_path=DEFAULT_IDENTITY_PATH,
 ) -> dict[str, Any]:
     """
-    Compare Model v2 LightGBM, XGBoost, and CatBoost candidates in memory.
+    Compare LightGBM, XGBoost, and CatBoost candidates in memory.
 
     Optional model families are skipped when their dependencies are missing.
     This workflow does not write artifacts, update thresholds, promote models,
@@ -113,29 +113,29 @@ def run_model_v2_model_family_comparison_experiment(
     splits = prepare_time_based_train_val_test_split(merged)
 
     transformer = CatBoostFeatureTransformer()
-    X_train_v2 = transformer.fit_transform(splits["X_train"])
-    X_val_v2 = transformer.transform(splits["X_val"])
-    X_test_v2 = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_v2, X_val_v2, X_test_v2)
+    X_train_transformed = transformer.fit_transform(splits["X_train"])
+    X_val_transformed = transformer.transform(splits["X_val"])
+    X_test_transformed = transformer.transform(splits["X_test"])
+    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_v2.columns
+        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
     ]
-    X_train_v2, X_val_v2, X_test_v2 = align_categorical_features_for_lightgbm(
-        X_train=X_train_v2,
-        X_val=X_val_v2,
-        X_test=X_test_v2,
+    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
+        X_train=X_train_transformed,
+        X_val=X_val_transformed,
+        X_test=X_test_transformed,
         categorical_cols=categorical_cols,
     )
 
     availability = get_optional_model_family_availability()
     candidates = [
         _train_lightgbm_candidate(
-            X_train=X_train_v2,
+            X_train=X_train_transformed,
             y_train=splits["y_train"],
-            X_val=X_val_v2,
+            X_val=X_val_transformed,
             y_val=splits["y_val"],
-            X_test=X_test_v2,
+            X_test=X_test_transformed,
             y_test=splits["y_test"],
             categorical_cols=categorical_cols,
         )
@@ -143,22 +143,22 @@ def run_model_v2_model_family_comparison_experiment(
     candidates.append(
         _train_optional_xgboost_candidate(
             availability=availability["xgboost"],
-            X_train=X_train_v2,
+            X_train=X_train_transformed,
             y_train=splits["y_train"],
-            X_val=X_val_v2,
+            X_val=X_val_transformed,
             y_val=splits["y_val"],
-            X_test=X_test_v2,
+            X_test=X_test_transformed,
             y_test=splits["y_test"],
         )
     )
     candidates.append(
         _train_optional_catboost_candidate(
             availability=availability["catboost"],
-            X_train=X_train_v2,
+            X_train=X_train_transformed,
             y_train=splits["y_train"],
-            X_val=X_val_v2,
+            X_val=X_val_transformed,
             y_val=splits["y_val"],
-            X_test=X_test_v2,
+            X_test=X_test_transformed,
             y_test=splits["y_test"],
             categorical_cols=categorical_cols,
         )
@@ -168,7 +168,7 @@ def run_model_v2_model_family_comparison_experiment(
     best_policy = select_best_model_family_policy(policy_rows)
 
     return {
-        "experiment": "model_v2_model_family_comparison",
+        "experiment": "model_family_comparison",
         "write_artifacts": False,
         "artifacts_written": False,
         "max_alert_rate": MODEL_FAMILY_MAX_ALERT_RATE,
@@ -195,7 +195,7 @@ def _train_lightgbm_candidate(
     y_test: pd.Series,
     categorical_cols: list[str],
 ) -> dict[str, Any]:
-    model, val_proba = train_lightgbm_v2(
+    model, val_proba = fit_lightgbm_candidate(
         X_train=X_train,
         y_train=y_train,
         X_val=X_val,
@@ -248,7 +248,7 @@ def _train_optional_xgboost_candidate(
     test_proba = model.predict_proba(X_test)[:, 1]
     return _build_trained_candidate(
         model_family="xgboost",
-        candidate="xgboost_default_v2",
+        candidate="xgboost_default",
         scale_pos_weight=None,
         benchmark_threshold=None,
         y_val=y_val,
@@ -291,7 +291,7 @@ def _train_optional_catboost_candidate(
     test_proba = model.predict_proba(test_pool)[:, 1]
     return _build_trained_candidate(
         model_family="catboost",
-        candidate="catboost_default_v2",
+        candidate="catboost_default",
         scale_pos_weight=None,
         benchmark_threshold=None,
         y_val=y_val,
@@ -348,12 +348,12 @@ def _build_trained_candidate(
         "scale_pos_weight": scale_pos_weight,
         "benchmark_threshold": benchmark_threshold,
         "selected_threshold": selected_threshold,
-        "validation_metrics": evaluate_predictions_v2(
+        "validation_metrics": evaluate_candidate_predictions(
             y_true=y_val,
             y_proba=val_proba,
             threshold=selected_threshold,
         ),
-        "test_metrics": evaluate_predictions_v2(
+        "test_metrics": evaluate_candidate_predictions(
             y_true=y_test,
             y_proba=test_proba,
             threshold=selected_threshold,
@@ -364,9 +364,9 @@ def _build_trained_candidate(
 
 
 def evaluate_thresholds_for_policy(y_true: pd.Series, y_proba: Any) -> list[dict[str, Any]]:
-    from fraud_detection.evaluation.threshold_evaluation import evaluate_model_v2_thresholds
+    from fraud_detection.evaluation.threshold_evaluation import evaluate_candidate_thresholds
 
-    return evaluate_model_v2_thresholds(y_true=y_true, y_proba=np.asarray(y_proba)).to_dict(
+    return evaluate_candidate_thresholds(y_true=y_true, y_proba=np.asarray(y_proba)).to_dict(
         orient="records"
     )
 
@@ -374,7 +374,7 @@ def evaluate_thresholds_for_policy(y_true: pd.Series, y_proba: Any) -> list[dict
 def _skipped_candidate(model_family: str, reason: str) -> dict[str, Any]:
     return {
         "model_family": model_family,
-        "candidate": f"{model_family}_default_v2",
+        "candidate": f"{model_family}_default",
         "status": "skipped",
         "skip_reason": reason,
     }

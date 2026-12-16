@@ -8,7 +8,7 @@ from fraud_detection.paths import workspace_root
 
 PROJECT_ROOT = workspace_root()
 
-from fraud_detection.training.catboost_training import run_training_pipeline_v2
+from fraud_detection.training.catboost_training import run_lightgbm_experiment
 
 
 DEFAULT_REPORT_PATH = (
@@ -32,14 +32,13 @@ def generate_threshold_selection_report(
     output_path: Path = DEFAULT_REPORT_PATH,
 ) -> dict[str, Any]:
     """
-    Generate a Model v2 threshold selection report without writing artifacts.
+    Generate a threshold selection report without writing artifacts.
 
     The training pipeline is called with ``write_artifacts=False`` so the report
-    uses fresh in-memory validation/test probabilities without modifying v1 or
-    v2 model artifact files.
+    uses in-memory validation and test probabilities and leaves model bundles untouched.
     """
 
-    summary = run_training_pipeline_v2(write_artifacts=False)
+    summary = run_lightgbm_experiment(write_artifacts=False)
     report = build_threshold_selection_markdown(summary)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding="utf-8")
@@ -59,15 +58,15 @@ def build_threshold_selection_markdown(summary: dict[str, Any]) -> str:
 
     return "\n".join(
         [
-            "# Model v2 Threshold Selection Report",
+            "# Threshold Selection Report",
             "",
             "## Purpose",
             "",
-            "This report evaluates candidate Model v2 operating thresholds before "
+            "This report evaluates candidate operating thresholds before "
             "artifact promotion or API integration. It does not modify `/predict`, "
-            "v1 artifacts, v2 artifacts, or production threshold files.",
+            "legacy LightGBM artifacts, candidate artifacts, or production threshold files.",
             "",
-            "## Model v2 Context",
+            "## Context",
             "",
             f"- Model type: {summary['model_type']}",
             f"- Feature engineering version: {summary['feature_engineering_version']}",
@@ -104,9 +103,9 @@ def build_threshold_selection_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Safety Notes",
             "",
-            "- `/predict` remains on v1.",
-            "- v1 artifacts are not modified.",
-            "- v2 artifacts are not written by this workflow.",
+            "- `/predict` remains on LightGBM.",
+            "- legacy LightGBM artifacts are not modified.",
+            "- candidate artifacts are not written by this workflow.",
             "- `write_artifacts=False` remains the default.",
             "",
         ]
@@ -134,7 +133,7 @@ def _format_table_value(value: Any) -> str:
 def main() -> int:
     result = generate_threshold_selection_report()
     print(
-        "Model v2 threshold selection report written to "
+        "threshold selection report written to "
         f"{result['output_path']} with recommended threshold "
         f"{result['recommended_threshold']:.2f}."
     )

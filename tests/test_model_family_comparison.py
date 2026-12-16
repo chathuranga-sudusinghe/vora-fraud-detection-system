@@ -6,7 +6,7 @@ import fraud_detection.experiments.model_family_comparison as family
 from fraud_detection.experiments.model_family_comparison import (
     build_model_family_policy_rows,
     get_optional_model_family_availability,
-    run_model_v2_model_family_comparison_experiment,
+    run_model_family_comparison_experiment,
     select_best_model_family_policy,
 )
 
@@ -32,7 +32,7 @@ def test_build_model_family_policy_rows_skips_untrained_candidates():
     rows = build_model_family_policy_rows(
         [
             _trained_candidate("lightgbm", recall=0.60, precision=0.50, f1_score=0.55),
-            {"model_family": "xgboost", "candidate": "xgboost_default_v2", "status": "skipped"},
+            {"model_family": "xgboost", "candidate": "xgboost_default", "status": "skipped"},
         ]
     )
 
@@ -79,11 +79,11 @@ def test_model_family_comparison_experiment_skips_missing_optional_candidates(
     )
     monkeypatch.setattr(
         family,
-        "train_lightgbm_v2",
+        "fit_lightgbm_candidate",
         lambda **kwargs: (FakeModel([0.10, 0.80]), [0.10, 0.80]),
     )
 
-    summary = run_model_v2_model_family_comparison_experiment()
+    summary = run_model_family_comparison_experiment()
 
     assert summary["write_artifacts"] is False
     assert summary["artifacts_written"] is False
@@ -97,7 +97,7 @@ def test_model_family_comparison_experiment_skips_missing_optional_candidates(
 def _trained_candidate(model_family, recall, precision, f1_score):
     return {
         "model_family": model_family,
-        "candidate": f"{model_family}_default_v2",
+        "candidate": f"{model_family}_default",
         "status": "trained",
         "scale_pos_weight": None,
         "validation_threshold_comparison": [
@@ -124,7 +124,7 @@ def _policy_row(
 ):
     return {
         "model_family": model_family,
-        "candidate": f"{model_family}_default_v2",
+        "candidate": f"{model_family}_default",
         "scale_pos_weight": None,
         "threshold": threshold,
         "precision": precision,

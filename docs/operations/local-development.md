@@ -6,13 +6,14 @@ For v1.0.0 scope and acceptance criteria, see the [MVP release plan](../planning
 
 This document describes the existing local Docker Compose foundation for Vora Fraud Detection System.
 
-The local stack includes:
+The `v0.5.0` rollback baseline covers model bundle creation, bundle and feature
+contract verification, and scoring with the accepted bundle. Kafka and Airflow
+integration belong to the [v1.0.0 delivery plan](../planning/mvp-plan.md#delivery-sequence).
 
-- FastAPI service serving `fraud_detection.serving.main:app`
-- Kafka broker
-- Kafka UI
+The default local stack runs the FastAPI service at `fraud_detection.serving.main:app`.
+Enable the optional `integration` profile to start the local Kafka broker and UI.
 
-The current Compose stack has no Airflow runtime. See the [v1.0.0 event processing and orchestration plan](../planning/event-processing-and-orchestration.md) for the Kafka consumer and Airflow setup.
+See the [v1.0.0 event processing and orchestration plan](../planning/event-processing-and-orchestration.md) for the future Kafka and Airflow integration.
 
 ## Local Python environment
 
@@ -97,12 +98,12 @@ uv run --locked python -c 'from kafka import KafkaAdminClient, KafkaConsumer, Ka
 uv run --locked ruff check tests/test_api_contract.py
 uv run --locked ruff format --check tests/test_api_contract.py
 MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/fraud_detection/serving/main.py tests/test_api_contract.py
-uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py
+uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py tests/test_model_bundle_paths.py tests/test_predict_catboost.py
 ```
 
-The Kafka import check needs no broker. The API tests substitute predictor stubs
-before loading the application. The Owner runs the full pytest suite and checks
-that use project models or data.
+The Kafka import check needs no broker. The API and bundle-path tests use stubs
+and purpose-built fixtures. The Owner runs the full pytest suite and checks that
+use project models or data.
 
 ### Build both images
 
@@ -119,23 +120,40 @@ docker build -t vora-fraud-detection-streaming:py312 -f deploy/docker/streaming.
 | Service | Purpose | Local port |
 | --- | --- | --- |
 | `api` | FastAPI fraud prediction API | `8000` |
-| `kafka` | Local single-node Kafka broker | `9092`, `29092` |
-| `kafka-ui` | Browser UI for local Kafka inspection | `8080` |
+| `kafka` | Local single-node Kafka broker, `integration` profile | `9092`, `29092` |
+| `kafka-ui` | Browser UI for local Kafka inspection, `integration` profile | `8080` |
 
 ## Artifact Availability
 
 | Checkout path | Container path | Purpose |
 | --- | --- | --- |
-| `artifacts/models/` | `/app/artifacts/models` | Read-only serving location for new bundles |
-| `model_artifacts/` | `/app/model_artifacts` | Read-only location for existing LightGBM and legacy CatBoost bundles |
+| `artifacts/models/` | `/app/artifacts/models` | Read-only serving location with `lightgbm/` and `catboost/` subdirectories |
+| `model_artifacts/` | `/app/model_artifacts` | Temporary read-only compatibility mount until the v0.5.0 bundle cutover |
 | `artifacts/metrics/` | `/app/artifacts/metrics` | Writable API metrics |
 
-The CatBoost predictor uses the new bundle in `artifacts/models/catboost/` when
-that directory exists. A partial bundle fails to load. When the directory is
-absent, the predictor selects the legacy bundle in `model_artifacts/`.
+Set `FDS_MODEL_ROOT=artifacts/models` for the API, standalone LightGBM scorer,
+and batch jobs once both accepted bundles are available under `lightgbm/` and
+`catboost/`. Compose passes the variable to the API. The Kafka consumer calls
+the API over HTTP and does not load model files. Use the same approved bundle
+root throughout a batch run.
 
-For an Owner-run reproduction, use `python -m fraud_detection.bundles.create_catboost_bundle --write-artifacts --output-dir <run-directory>/bundle`
-with a fresh run directory under `tmp/`. The new bundle has purpose-based
+With the variable set, LightGBM checks for the model, transformer, feature
+columns, threshold, and metadata files
+before loading a model or transformer. Batch jobs check before reading data or
+writing outputs. CatBoost checks its bundle on the first scoring request, so
+`/health` can still report that the API is running while CatBoost scoring
+returns an error. A configured root disables legacy fallback for both models.
+
+While the variable is unset, LightGBM still reads `model_artifacts/`. CatBoost
+retains its existing selection rule, using `artifacts/models/catboost/` when
+that directory exists and `model_artifacts/` otherwise. Remove the legacy mount
+and tracked bundles after verifying the v0.5.0 serving and batch cutover.
+
+For an Owner-run reproduction, use `python -m fraud_detection.bundles.create_catboost_bundle --device GPU --confirm-test-evaluation --write-artifacts --output-dir <run-directory>/bundle`
+after approving the held-out Test evaluation and the device. Use `--device CPU`
+only for an explicitly selected CPU run. The command stops if the selected
+device fails. Use a fresh run directory under `tmp/`.
+The new bundle has purpose-based
 filenames and serializes the transformer from `fraud_detection.features.catboost_features`.
 Place only an accepted serving bundle in `artifacts/models/catboost/`.
 New bundles written with the canonical filenames use a distinct `catboost-...`
@@ -161,18 +179,18 @@ The Owner-run LightGBM training command writes a distinct candidate under
 LightGBM serving bundle until a candidate and its compatibility checks are
 approved. This LightGBM check is separate from the CatBoost rollback contract.
 
-## Start The Stack
+## Start the API
 
 From the repository root:
 
 ```bash
-docker compose up --build
+docker compose up --build api
 ```
 
 Run in the background:
 
 ```bash
-docker compose up --build -d
+docker compose up --build -d api
 ```
 
 Check running services:
@@ -193,11 +211,8 @@ Stop the stack:
 docker compose down
 ```
 
-Stop the stack and remove the Kafka volume:
-
-```bash
-docker compose down -v
-```
+For separate Kafka integration development, start the optional services with
+`docker compose --profile integration up -d kafka kafka-ui`.
 
 ## Local URLs
 
@@ -207,7 +222,7 @@ FastAPI:
 http://localhost:8000
 ```
 
-Kafka UI:
+Kafka UI when the `integration` profile is enabled:
 
 ```text
 http://localhost:8080
@@ -235,7 +250,7 @@ Expected response:
 {"status":"healthy"}
 ```
 
-Model v1 prediction endpoint:
+LightGBM prediction endpoint:
 
 ```bash
 curl -X POST http://localhost:8000/predict \
@@ -243,7 +258,7 @@ curl -X POST http://localhost:8000/predict \
   -d "{\"data\":{\"TransactionDT\":86400,\"TransactionAmt\":100.0,\"card1\":1234,\"card2\":111,\"card3\":150,\"card4\":\"visa\",\"addr1\":100}}"
 ```
 
-Expected v1 response fields:
+Expected LightGBM response fields:
 
 ```text
 fraud_probability
@@ -284,7 +299,7 @@ api_request_latency_seconds
 
 ## Notes
 
-- `/predict` remains the v1 LightGBM endpoint.
+- `/predict` remains the LightGBM endpoint.
 - Use `/predict/catboost` for CatBoost. The `/predict/v2` alias remains available until client migration is verified.
 - This Compose foundation does not change prediction logic.
 - This Compose foundation does not modify model artifacts.

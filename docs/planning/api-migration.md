@@ -2,7 +2,7 @@
 
 API (application programming interface) contracts cover transaction submission, result retrieval and analyst review.
 
-Target product release: `v1.0.0`. Status: proposed. Parent tracker: [#88](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-ml-system/issues/88). The first product implementation is the backend scoring and capacity-aware review API. Frontend implementation follows the verified API contract. The [Kafka and Airflow integration plan](event-processing-and-orchestration.md) defines event delivery and close-window processing for that contract.
+Target product release: `v1.0.0`. Status: proposed. Parent tracker: [#88](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/88). The first product implementation is the backend scoring and capacity-aware review API. Frontend implementation follows the verified API contract. The [Kafka and Airflow integration plan](event-processing-and-orchestration.md) defines event delivery and close-window processing for that contract.
 
 ## Before writing API code
 
@@ -18,7 +18,7 @@ Target product release: `v1.0.0`. Status: proposed. Parent tracker: [#88](https:
 | Retrieve the result | `GET /api/v1/predictions/{transaction_id}` serves the persisted score and model version or the recorded terminal failure. The submission response represents pending processing while the worker has yet to publish a visible result. |
 | Review queue | Propose `GET /api/v1/review-queue` for an approved closed window. Return ranked items, window and policy identifiers, budget, and selected and deferred counts. Keep the queue result separate from a single-transaction scoring response. |
 | Release and document metadata | Product release `v1.0.0`. Use OpenAPI `info.version: 1.0.0` for the first approved API contract document. |
-| Existing routes | Preserve `POST /predict` and `POST /predict/v2` through foundation verification. At the approved product cutover, retire both legacy scoring routes and serve `POST /api/v1/predictions` with the newly accepted model. Before cutover, verify consumer migration and the rollback procedure. |
+| Existing routes | Preserve `POST /predict` and `POST /predict/catboost` through rollback baseline verification. Retain the `/predict/v2` alias until its callers migrate. At the approved product cutover, retire the rollback scoring routes and serve `POST /api/v1/predictions` with the newly accepted model. Before cutover, verify consumer migration and the rollback procedure. |
 | Model identity | Return the selected model's actual identity and version independently from the application release. Keep existing model bundle paths, persisted transformer imports, thresholds, and metric labels compatible during discovery and migration. |
 | Behavior | Validate the supported transaction feature schema. Define score semantics, request correlation, response and error shapes, access appropriate to intended exposure, and readiness behavior when the model is unavailable. |
 

@@ -1,17 +1,17 @@
 from fraud_detection.reports import generate_threshold_selection_report as report_script
 
 
-def test_generate_model_v2_threshold_selection_report_uses_non_artifact_training(
+def test_generate_catboost_threshold_selection_report_uses_non_artifact_training(
     tmp_path,
     monkeypatch,
 ):
     calls = []
 
-    def fake_run_training_pipeline_v2(*, write_artifacts=False):
+    def fake_run_lightgbm_experiment(*, write_artifacts=False):
         calls.append(write_artifacts)
         return {
             "model_type": "lightgbm",
-            "feature_engineering_version": "v2",
+            "feature_engineering_version": "catboost_features",
             "feature_count": 818,
             "would_write_artifacts": False,
             "artifacts_written": False,
@@ -33,8 +33,8 @@ def test_generate_model_v2_threshold_selection_report_uses_non_artifact_training
 
     monkeypatch.setattr(
         report_script,
-        "run_training_pipeline_v2",
-        fake_run_training_pipeline_v2,
+        "run_lightgbm_experiment",
+        fake_run_lightgbm_experiment,
     )
     output_path = tmp_path / "threshold_report.md"
 
@@ -47,7 +47,7 @@ def test_generate_model_v2_threshold_selection_report_uses_non_artifact_training
     assert result["would_write_artifacts"] is False
     assert result["artifacts_written"] is False
     report = output_path.read_text(encoding="utf-8")
-    assert "# Model v2 Threshold Selection Report" in report
+    assert "# Threshold Selection Report" in report
     assert "Recommended threshold: 0.40" in report
     assert "Validation Threshold Comparison" in report
     assert "Test Threshold Comparison" in report

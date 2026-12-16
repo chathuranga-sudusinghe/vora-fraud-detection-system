@@ -1,13 +1,13 @@
 from fraud_detection.reports import generate_recall_improvement_report as report_script
 
 
-def test_generate_model_v2_recall_improvement_report_is_non_artifact_workflow(
+def test_generate_catboost_recall_improvement_report_is_non_artifact_workflow(
     tmp_path,
     monkeypatch,
 ):
     monkeypatch.setattr(
         report_script,
-        "run_model_v2_recall_improvement_experiment",
+        "run_recall_improvement_experiment",
         _fake_experiment_summary,
     )
     output_path = tmp_path / "recall_report.md"
@@ -19,15 +19,15 @@ def test_generate_model_v2_recall_improvement_report_is_non_artifact_workflow(
     assert result["artifacts_written"] is False
     assert result["scale_pos_weight"] == 3.0
     report = output_path.read_text(encoding="utf-8")
-    assert "# Model v2 Recall Improvement Experiment" in report
-    assert "baseline_v2" in report
-    assert "weighted_v2_scale_pos_weight" in report
+    assert "# Recall Improvement Experiment" in report
+    assert "lightgbm_baseline" in report
+    assert "lightgbm_scale_pos_weight" in report
     assert "False Negative Analysis" in report
 
 
 def _fake_experiment_summary():
     candidate = {
-        "candidate": "baseline_v2",
+        "candidate": "lightgbm_baseline",
         "selected_threshold": 0.20,
         "validation_metrics": _metrics(),
         "test_metrics": _metrics(),
@@ -36,15 +36,15 @@ def _fake_experiment_summary():
         "validation_false_negative_analysis": [_false_negative_row()],
         "test_false_negative_analysis": [_false_negative_row()],
     }
-    weighted = {**candidate, "candidate": "weighted_v2_scale_pos_weight"}
+    weighted = {**candidate, "candidate": "lightgbm_scale_pos_weight"}
     return {
         "feature_count": 818,
         "train_fraud_count": 10,
         "train_non_fraud_count": 30,
         "scale_pos_weight": 3.0,
         "artifacts_written": False,
-        "baseline_v2": candidate,
-        "weighted_v2": weighted,
+        "lightgbm_baseline": candidate,
+        "weighted_lightgbm": weighted,
     }
 
 

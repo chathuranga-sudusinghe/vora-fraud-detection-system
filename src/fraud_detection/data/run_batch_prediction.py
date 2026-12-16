@@ -15,6 +15,7 @@ import joblib
 from fraud_detection.training.run_manifest import new_run_id, build_batch_manifest, write_manifest
 
 from fraud_detection.paths import workspace_root
+from fraud_detection.serving.model_bundles import lightgbm_bundle_paths
 
 
 # ------------------------------------------------------------
@@ -23,10 +24,11 @@ from fraud_detection.paths import workspace_root
 PROJECT_ROOT = workspace_root()
 
 CURATED_DIR = PROJECT_ROOT / "lakehouse" / "curated"
-ARTIFACTS_DIR = PROJECT_ROOT / "model_artifacts"
 
 
-def main():
+def main() -> Path:
+    model_path = lightgbm_bundle_paths(PROJECT_ROOT)["model"]
+
     # ------------------------------------------------------------
     # Load curated batch dataset
     # ------------------------------------------------------------
@@ -37,7 +39,7 @@ def main():
     # Load trained model
     # ------------------------------------------------------------
     print("Loading trained model...")
-    model = joblib.load(ARTIFACTS_DIR / "fraud_lgbm_v1.joblib")
+    model = joblib.load(model_path)
 
     # ------------------------------------------------------------
     # Generate fraud probability predictions
@@ -58,6 +60,7 @@ def main():
     results.to_parquet(output_path, index=False)
 
     print(f"Batch predictions saved to: {output_path}")
+    return model_path
 
 
 # ------------------------------------------------------------
@@ -67,7 +70,7 @@ def main():
 if __name__ == "__main__":
 
     # Run main batch prediction pipeline
-    main()
+    model_path = main()
 
     # ------------------------------------------------------------
     # RUN MANIFEST
@@ -78,7 +81,6 @@ if __name__ == "__main__":
     # Paths used in this batch run
     curated_path = CURATED_DIR / "test_batch_curated.parquet"
     predictions_path = CURATED_DIR / "test_batch_predictions.parquet"
-    model_path = ARTIFACTS_DIR / "fraud_lgbm_v1.joblib"
 
     # Build batch run manifest
     manifest = build_batch_manifest(
