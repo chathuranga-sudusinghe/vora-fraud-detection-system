@@ -25,7 +25,7 @@ Group CLI commands into data, model and report subdirectories and group tests by
 - `POST /predict`, `POST /predict/v2`, metric labels, and the versioned model bundle manifest and artifact filenames continue to identify the existing interfaces and artifacts. The application release version is independent from the model identifiers. The replacement major HTTP contract and approved legacy route retirement are documented in the [API migration plan](../planning/api-migration.md).
 - The saved feature transformer can reference `ml.training.feature_engineering_v2.FeatureEngineeringV2`. Keep its import path until persisted artifact compatibility is independently verified and a migration is accepted.
 - Evidence and runtime model files keep their existing identities. The documentation move does not convert historical evaluations into v1.0.0 acceptance evidence.
-- The Docker build still uses the repository root as context. The current Dockerfile paths are `api/Dockerfile` and `api/streaming/Dockerfile`. The development dependency source remains `requirements.txt` until the planned packaging migration is verified.
+- Both Docker builds use the repository root as context. The Dockerfile paths are `api/Dockerfile` and `api/streaming/Dockerfile`. Local setup, CI, and the image definitions declare Python 3.12 and use `pyproject.toml` with `uv.lock`.
 
 ## Old to new paths
 

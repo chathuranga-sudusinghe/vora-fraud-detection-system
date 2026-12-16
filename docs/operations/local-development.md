@@ -14,6 +14,54 @@ The local stack includes:
 
 The current Compose stack has no Airflow runtime. See the [v1.0.0 event processing and orchestration plan](../planning/event-processing-and-orchestration.md) for the Kafka consumer and Airflow setup.
 
+## Local Python environment
+
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installation/) in
+WSL and run the commands from the repository root with the committed `uv.lock`.
+
+For a clean rebuild, deactivate the old environment and move it into the
+repository's ignored `tmp/` directory before creating the new one. If `.venv`
+is already set up with the `(FDS)` prompt, start at `uv sync`.
+
+```bash
+uv venv --python 3.12 --prompt FDS .venv
+uv sync --locked --python 3.12
+source .venv/bin/activate
+python --version
+uv pip check --python .venv/bin/python
+```
+
+The Bash prompt displays `(FDS)` after activation. The default install includes
+pytest, Ruff, and mypy. Use `uv sync --locked --python 3.12 --group offline` when
+the authorized workflow needs Parquet preparation or XGBoost comparison tooling.
+The Owner's full pytest suite also needs this group for its Parquet checks.
+
+### Model-free checks
+
+Run the same checks as CI from the repository root with the locked environment.
+
+```bash
+uv run --locked python -c 'from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer'
+uv run --locked ruff check tests/test_api_contract.py
+uv run --locked ruff format --check tests/test_api_contract.py
+uv run --locked mypy --explicit-package-bases --follow-imports=silent api/main.py tests/test_api_contract.py
+uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py
+```
+
+The Kafka import check needs no broker. The API tests substitute predictor stubs
+before loading the application. The Owner runs the full pytest suite and checks
+that use project models or data.
+
+### Build both images
+
+Run these builds from the repository root in an approved Docker environment.
+The images use Python 3.12 and install runtime dependencies from `uv.lock`.
+
+```bash
+docker build -t vora-api:py312 -f api/Dockerfile .
+docker build -t vora-streaming:py312 -f api/streaming/Dockerfile .
+```
+
 ## Services
 
 | Service | Purpose | Local port |
