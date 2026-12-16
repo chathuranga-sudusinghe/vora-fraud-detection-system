@@ -4,7 +4,7 @@ __pycache__/
 *.pyo
 *.pyd
 *.so
-/*.egg-info/
+*.egg-info/
 
 # Virtual Environment
 venv/
@@ -58,6 +58,7 @@ Thumbs.db
 .pytest_cache/
 # Runtime-generated API metrics
 artifacts/metrics/*.jsonl
+/artifacts/models/
 catboost_info/
 
 # Model v2 generated artifacts - stored as GitHub Release assets
