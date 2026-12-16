@@ -72,7 +72,7 @@ The proposed queue prioritizes work for a human analyst. The release scope exclu
 
 ## AWS deployment and CI/CD
 
-[Terraform](terraform/) defines AWS infrastructure components and a development environment. [GitHub Actions](.github/workflows/ci.yml) runs Python tests and builds the API image for code-affecting changes. The [local Compose guide](docs/operations/local-development.md) documents the local stack. The planned [AWS simulation](docs/architecture/aws-fraud-simulation.md) ties research-aligned S3 snapshots to FastAPI scoring and a capacity-limited review queue backed by RDS PostgreSQL. Live deployment and operational use require evidence for the exact candidate and target environment.
+[Terraform](terraform/) defines AWS infrastructure components and a development environment. [GitHub Actions](.github/workflows/ci.yml) runs model-free checks and builds the API and streaming images for code-affecting changes. The [local Compose guide](docs/operations/local-development.md) documents the local stack. The planned [AWS simulation](docs/architecture/aws-fraud-simulation.md) ties research-aligned S3 snapshots to FastAPI scoring and a capacity-limited review queue backed by RDS PostgreSQL. Live deployment and operational use require evidence for the exact candidate and target environment.
 
 ## Testing and evaluation
 
@@ -92,6 +92,8 @@ The [test suite](tests/) includes API, feature and artifact contract, model work
 The [repository layout and migration map](docs/architecture/repository-layout.md) tracks completed documentation moves and proposed application moves.
 
 ## Local setup
+
+For Python development in WSL, follow the [Python 3.12 and uv setup](docs/operations/local-development.md#local-python-environment).
 
 Prepare the model bundle for the endpoint you intend to use, then start the existing stack from the repository root. The CatBoost endpoint requires its locally extracted bundle. See the [bundle preparation guide](docs/planning/catboost-artifact-promotion.md).
 
