@@ -15,8 +15,8 @@ import httpx
 import pandas as pd
 from fastapi.testclient import TestClient
 
-import api.main as api_main
-from ml.monitoring.metrics_file_logger import log_api_metric
+import fraud_detection.serving.main as api_main
+from fraud_detection.serving.telemetry.metrics_file_logger import log_api_metric
 
 
 DEFAULT_LOAD_LEVELS = [1, 5, 10, 25, 50]

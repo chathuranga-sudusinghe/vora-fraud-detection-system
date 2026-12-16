@@ -50,7 +50,7 @@ jobs:
 
           while IFS= read -r file; do
             case "$file" in
-              api/*|ml/*|tests/*|scripts/*|lakehouse/*|orchestration/*|terraform/*|docker-compose.yml|pyproject.toml|uv.lock|requirements*.txt|pytest.ini|.dockerignore|.github/workflows/*)
+              src/*|deploy/*|configs/*|tests/*|lakehouse/*|orchestration/*|terraform/*|docker-compose.yml|pyproject.toml|uv.lock|requirements*.txt|pytest.ini|.dockerignore|.github/workflows/*)
                 run_heavy=true
                 ;;
               README.md|*.md|docs/*)
@@ -94,6 +94,7 @@ jobs:
           python -m pip install uv==0.13.0
           uv sync --locked --python 3.12
           uv pip check --python .venv/bin/python
+          .venv/bin/python -I -B -c 'from importlib.util import find_spec; assert find_spec("fraud_detection.serving.main"); assert find_spec("fraud_detection.bundles.create_catboost_bundle"); assert find_spec("ml.training.feature_engineering_v2")'
 
       - name: Run model-free checks
         if: steps.scope.outputs.run_heavy == 'true'
@@ -101,13 +102,13 @@ jobs:
           uv run --locked python -c 'from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer'
           uv run --locked ruff check tests/test_api_contract.py
           uv run --locked ruff format --check tests/test_api_contract.py
-          uv run --locked mypy --explicit-package-bases --follow-imports=silent api/main.py tests/test_api_contract.py
+          MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/fraud_detection/serving/main.py tests/test_api_contract.py
           uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py
 
       - name: Build API and streaming images
         if: steps.scope.outputs.run_heavy == 'true'
         run: |
-          docker build -t vora-api:py312 -f api/Dockerfile .
-          docker build -t vora-streaming:py312 -f api/streaming/Dockerfile .
+          docker build -t vora-fraud-detection-api:py312 -f deploy/docker/api.Dockerfile .
+          docker build -t vora-fraud-detection-streaming:py312 -f deploy/docker/streaming.Dockerfile .
 
 

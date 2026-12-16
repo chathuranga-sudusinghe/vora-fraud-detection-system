@@ -5,8 +5,8 @@ import joblib
 import pandas as pd
 import pytest
 
-from ml.inference.predict import FraudPredictor
-from ml.training.feature_engineering import FraudFeatureEngineeringEngine
+from fraud_detection.serving.predict_lightgbm import FraudPredictor
+from fraud_detection.features.lightgbm_features import FraudFeatureEngineeringEngine
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -16,10 +16,8 @@ TRANSFORMER_PATH = ARTIFACT_DIR / "feature_transformer_v1.joblib"
 MODEL_PATH = ARTIFACT_DIR / "fraud_lgbm_v1.joblib"
 
 EXPECTED_CONTRACT_FEATURE_COUNT = 445
-EXPECTED_FRESH_FEATURE_COUNT = 438
-MISSING_FROM_FRESH_ENGINEERING = {
-    "uid_time_to_next",
-    "uid_time_from_prev",
+UNSUPPORTED_UID_TIME_COLUMNS = {"uid_time_to_next", "uid_time_from_prev"}
+UID_AGGREGATE_COLUMNS = {
     "uid_txn_count",
     "uid_amt_mean",
     "uid_amt_std",
@@ -33,7 +31,8 @@ ENGINEERED_FEATURES = {
     "card2_freq",
     "card3_freq",
     "card4_freq",
-    *MISSING_FROM_FRESH_ENGINEERING,
+    *UNSUPPORTED_UID_TIME_COLUMNS,
+    *UID_AGGREGATE_COLUMNS,
 }
 CATEGORICAL_CONTRACT_FEATURES = {
     "ProductCD",
@@ -115,10 +114,10 @@ def representative_raw_input(persisted_feature_columns):
 
 
 @pytest.fixture()
-def fresh_feature_output(representative_raw_input):
+def fresh_transformer(representative_raw_input):
     engine = FraudFeatureEngineeringEngine()
     engine.fit(representative_raw_input)
-    return engine.transform(representative_raw_input)
+    return engine
 
 
 def test_persisted_feature_json_is_445_ordered_unique_names(
@@ -166,29 +165,31 @@ def test_lightgbm_model_feature_order_matches_persisted_contract(
     )
 
 
-def test_fresh_feature_engineering_documents_current_438_feature_contract(
+def test_fresh_feature_engineering_keeps_uid_aggregates_without_time_deltas(
     persisted_feature_columns,
-    fresh_feature_output,
+    representative_raw_input,
+    fresh_transformer,
 ):
+    fresh_feature_output = fresh_transformer.transform(representative_raw_input)
     fresh_columns = list(fresh_feature_output.columns)
-    missing_from_fresh = set(persisted_feature_columns) - set(fresh_columns)
-    unexpected_fresh = set(fresh_columns) - set(persisted_feature_columns)
-
-    assert len(fresh_columns) == EXPECTED_FRESH_FEATURE_COUNT, (
-        "Fresh current-source feature engineering is expected to produce 438 "
-        "features until the persisted contract is intentionally reconciled."
-    )
-    assert missing_from_fresh == MISSING_FROM_FRESH_ENGINEERING, (
-        "Fresh feature engineering missing-feature set changed; this may affect "
-        "the documented 445-vs-438 contract gap."
-    )
-    assert unexpected_fresh == set(), (
-        "Fresh feature engineering produced features outside the persisted "
-        f"contract: {sorted(unexpected_fresh)}"
-    )
+    assert UID_AGGREGATE_COLUMNS <= set(fresh_columns)
+    assert fresh_feature_output["uid_txn_count"].tolist() == [2, 2]
     assert fresh_columns == [
-        col for col in persisted_feature_columns if col not in missing_from_fresh
-    ], "Fresh feature order changed relative to the persisted contract."
+        col for col in persisted_feature_columns if col not in UNSUPPORTED_UID_TIME_COLUMNS
+    ]
+    assert fresh_columns == fresh_transformer.feature_schema
+
+    unseen = representative_raw_input.iloc[[0]].copy()
+    unseen["card1"] = -1
+    unseen["uid_time_to_next"] = 42
+    unseen["uid_time_from_prev"] = 42
+    serving_output = fresh_transformer.transform(unseen)
+    assert list(serving_output.columns) == fresh_columns
+    assert serving_output["uid_txn_count"].tolist() == [1]
+    assert serving_output["uid_amt_mean"].tolist() == [175.0]
+    pd.testing.assert_series_equal(
+        serving_output.dtypes, fresh_feature_output.dtypes
+    )
 
 
 def test_inference_alignment_returns_445_ordered_features_without_writes(

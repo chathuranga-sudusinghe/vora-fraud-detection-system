@@ -33,7 +33,7 @@ The planned workflow helps an analyst decide which transactions to review when t
 
 ## Implemented capabilities
 
-- **Prediction serving.** FastAPI serves LightGBM at `POST /predict` and CatBoost at `POST /predict/v2`. The [API contract](docs/interfaces/prediction-api.md) describes their request and response formats.
+- **Prediction serving.** FastAPI serves LightGBM at `POST /predict` and CatBoost at `POST /predict/catboost`. The [API contract](docs/interfaces/prediction-api.md) describes their request and response formats.
 - **ML and data.** The [ML pipeline](docs/architecture/ml-pipeline.md) and [data lakehouse](docs/architecture/data-lakehouse.md) cover feature processing, model experiments, and batch scoring.
 - **Local integration.** Docker Compose defines the API and a local Kafka stack. The repository contains a Kafka consumer and Airflow DAG definitions for offline workflows.
 - **Monitoring.** FastAPI exposes `/health` and Prometheus metrics. The [monitoring and rollback guide](docs/operations/monitoring-and-rollback.md) covers model-labelled metrics and the Grafana dashboard definition.
@@ -82,10 +82,14 @@ The [test suite](tests/) includes API, feature and artifact contract, model work
 
 | Path | Purpose |
 | --- | --- |
-| `api/`, `ml/` | FastAPI, LightGBM and CatBoost inference, training workflows, and telemetry |
-| `configs/`, `lakehouse/`, `scripts/` | Configuration, data stages, and engineering entry points |
-| `model_artifacts/`, `artifacts/` | Model bundle inputs, run manifests, and runtime evidence |
-| `monitoring/`, `orchestration/`, `terraform/` | Prometheus, Grafana, Airflow, and AWS infrastructure |
+| `src/fraud_detection/serving/` | FastAPI, streaming, prediction, and runtime metrics |
+| `src/fraud_detection/` | Installed data, training, evaluation, bundle, and reporting modules |
+| `src/ml/training/` | Legacy serialized transformer import compatibility |
+| `configs/`, `lakehouse/` | Configuration and data stages |
+| `artifacts/models/`, `artifacts/metrics/`, `model_artifacts/` | New serving bundles, writable metrics, and legacy bundles |
+| `monitoring/` | Prometheus and Grafana configuration |
+| `deploy/docker/` | API and streaming image definitions |
+| `orchestration/`, `terraform/` | Airflow and AWS infrastructure |
 | `tests/`, `notebooks/` | Python verification and historical research exploration |
 | `docs/` | Architecture, API contracts, operations, evidence, and release plans |
 
@@ -95,7 +99,7 @@ The [repository layout and migration map](docs/architecture/repository-layout.md
 
 For Python development in WSL, follow the [Python 3.12 and uv setup](docs/operations/local-development.md#local-python-environment).
 
-Prepare the model bundle for the endpoint you intend to use, then start the existing stack from the repository root. The CatBoost endpoint requires its locally extracted bundle. See the [bundle preparation guide](docs/planning/catboost-artifact-promotion.md).
+Prepare the model bundle for the endpoint you intend to use, then start the stack from the repository root. The local guide documents the serving bundle locations and Compose mounts. [Artifact availability](docs/operations/local-development.md#artifact-availability)
 
 ```bash
 docker compose up --build

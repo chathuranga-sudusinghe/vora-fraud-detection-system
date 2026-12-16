@@ -1,6 +1,6 @@
 # Repository layout and migration map
 
-Target release: Vora Fraud Detection System v1.0.0. See the [MVP release plan](../planning/mvp-plan.md) for scope and acceptance.
+The v0.5.0 layout provides the rollback baseline for the v1.0.0 upgrade. See the [MVP release plan](../planning/mvp-plan.md) for scope and acceptance.
 
 Use descriptive names for maintained folders and files. Markdown documents use lowercase kebab-case, and Python modules use lowercase snake_case. Release versions belong in document metadata, release records, and explicit compatibility contracts. Historical evidence retains the names, model identifiers, and commands that applied when it was collected.
 
@@ -8,24 +8,126 @@ Use descriptive names for maintained folders and files. Markdown documents use l
 
 | Path | Responsibility |
 | --- | --- |
-| `api/` and `ml/` | Stable runtime import roots for FastAPI, inference, and ML workflows |
-| `configs/` and `monitoring/` | Configuration and telemetry |
-| `lakehouse/`, `model_artifacts/`, `artifacts/` | Data pipeline paths, versioned model bundle contracts, and runtime or run evidence |
-| `scripts/` | Data, model bundle and report entry points |
+| `src/fraud_detection/serving/` | FastAPI, streaming, prediction, and runtime metrics |
+| `src/fraud_detection/features/`, `src/fraud_detection/training/`, `src/fraud_detection/evaluation/` | Feature preparation, model training, and evaluation |
+| `src/fraud_detection/experiments/` | Experimental comparisons and tuning |
+| `src/ml/training/` | Legacy serialized transformer import paths |
+| `configs/` | Application and training configuration |
+| `src/fraud_detection/serving/telemetry/` | Python metrics, logging, health, and drift helpers |
+| `monitoring/` | Prometheus and Grafana configuration |
+| `lakehouse/`, `artifacts/models/`, `artifacts/metrics/`, `model_artifacts/` | Data pipeline paths, new serving bundles, runtime metrics, and legacy serving bundles |
+| `src/fraud_detection/data/`, `src/fraud_detection/bundles/`, `src/fraud_detection/reports/` | CLI entry points for data preparation, model bundles, and reports |
 | `tests/` | Regression, benchmark and evaluation checks |
 | `docs/architecture/`, `docs/interfaces/`, `docs/operations/`, `docs/planning/`, `docs/evidence/`, and `docs/roadmap/` | System design, published interface shape, operating guides, forward plan, prior results, and future work |
 | `docs/references.md` | Authoritative sources and their use in engineering decisions |
 
-## Proposed application folder changes
+## Data to serving flow
 
-Group CLI commands into data, model and report subdirectories and group tests by component. Review container definitions for consolidation under a deployment directory. Rename internal experiment modules and dashboard and config filenames by purpose. Apply those moves as separate, validated steps after recording the existing baseline and before API feature work. Keep test folders grouped by responsibility and select lightweight unit checks separately from checks that need model artifacts. Preserve existing data, artifact, and Terraform boundaries. Verify installed imports, saved model resolution, entry-point paths, Compose and CI together before accepting the application migration.
+1. Run data preparation through `src/fraud_detection/data/`. The inputs and outputs follow the stages under `lakehouse/`.
+2. Use `src/fraud_detection/features/` for feature preparation, `src/fraud_detection/training/` for fitted models, and `src/fraud_detection/evaluation/` for metrics and threshold policy. Experiment workflows live under `src/fraud_detection/experiments/`.
+3. Create and validate candidate bundles through `src/fraud_detection/bundles/`. Use `src/fraud_detection/reports/` to generate experiment reports. Keep rehearsal outputs under `tmp/`.
+4. Serve an accepted CatBoost bundle from `artifacts/models/catboost/` through `src/fraud_detection/serving/`. Legacy transformer imports live under `src/ml/training/` for rollback compatibility.
+
+## Installed package
+
+Install the project before invoking CLI modules with `python -m fraud_detection.<group>.<module>`. The `src/` layout lets regular installations exercise the distributed package without the checkout shadowing it. Run repository data and bundle commands from the repository root after installation. Runtime agents and the historical neural-network experiment are outside the rollback release scope.
 
 ## Compatibility boundaries
 
-- `POST /predict`, `POST /predict/v2`, metric labels, and the versioned model bundle manifest and artifact filenames continue to identify the existing interfaces and artifacts. The application release version is independent from the model identifiers. The replacement major HTTP contract and approved legacy route retirement are documented in the [API migration plan](../planning/api-migration.md).
-- The saved feature transformer can reference `ml.training.feature_engineering_v2.FeatureEngineeringV2`. Keep its import path until persisted artifact compatibility is independently verified and a migration is accepted.
+- Use `POST /predict` for LightGBM and `POST /predict/catboost` for CatBoost. The `/predict/v2` alias remains available until client migration is verified. The application release version is independent from the model identifiers. See the [API migration plan](../planning/api-migration.md) for the v1.0.0 HTTP contract.
+- New CatBoost runs serialize `fraud_detection.features.catboost_features.CatBoostFeatureTransformer`. The old `ml.training.feature_engineering_v2.FeatureEngineeringV2` import points to that class for rollback. The legacy LightGBM transformer import also remains available. Verify both with Owner-run artifact checks before accepting model compatibility.
+- Use `artifacts/models/catboost/` for a new CatBoost serving bundle and `model_artifacts/` for the legacy bundle. Local rehearsal outputs belong under `tmp/`.
 - Evidence and runtime model files keep their existing identities. The documentation move does not convert historical evaluations into v1.0.0 acceptance evidence.
-- Both Docker builds use the repository root as context. The Dockerfile paths are `api/Dockerfile` and `api/streaming/Dockerfile`. Local setup, CI, and the image definitions declare Python 3.12 and use `pyproject.toml` with `uv.lock`.
+- Both Docker builds use the repository root as context. The Dockerfile paths are `deploy/docker/api.Dockerfile` and `deploy/docker/streaming.Dockerfile`. Local setup, CI, and the image definitions declare Python 3.12 and use `pyproject.toml` with `uv.lock`.
+
+## Applied v0.5.0 layout changes
+
+| Previous path | Current path |
+| --- | --- |
+| `api/` | `src/fraud_detection/serving/` |
+| `api/Dockerfile` | `deploy/docker/api.Dockerfile` |
+| `api/streaming/Dockerfile` | `deploy/docker/streaming.Dockerfile` |
+| `lakehouse/transformations/{process_test_batch,transform_test_batch,run_batch_prediction}.py` | `src/fraud_detection/data/` |
+| `ml/agents/`, `ml/explainability/`, `ml/registry/` | `src/fraud_detection/agents/`, `src/fraud_detection/explainability/`, `src/fraud_detection/registry/` |
+| `ml/inference/predict_v2.py` | `src/fraud_detection/serving/predict_catboost.py` |
+| `tests/test_predict_v2.py` | `tests/test_predict_catboost.py` |
+| `monitoring/grafana/dashboards/model_v2_api_dashboard.json` | `monitoring/grafana/dashboards/fraud-inference.json` |
+| `notebooks/03_model_v2_data_quality_audit.ipynb` | `notebooks/03_data_quality_audit.ipynb` |
+| `configs/feature_engineering_v2.yaml` | `configs/catboost_features.yaml` |
+| `scripts/create_model_v2_catboost_artifacts.py` | `src/fraud_detection/bundles/create_catboost_bundle.py` |
+| `scripts/generate_model_v2_catboost_tuning_report.py` | `src/fraud_detection/reports/generate_catboost_tuning_report.py` |
+| `scripts/generate_model_v2_controlled_weight_search_report.py` | `src/fraud_detection/reports/generate_controlled_weight_search_report.py` |
+| `scripts/generate_model_v2_cost_sensitive_policy_report.py` | `src/fraud_detection/reports/generate_cost_sensitive_policy_report.py` |
+| `scripts/generate_model_v2_deep_learning_baseline_report.py` | `src/fraud_detection/reports/generate_deep_learning_baseline_report.py` |
+| `scripts/generate_model_v2_false_negative_analysis_report.py` | `src/fraud_detection/reports/generate_false_negative_analysis_report.py` |
+| `scripts/generate_model_v2_final_policy_validation_report.py` | `src/fraud_detection/reports/generate_final_policy_validation_report.py` |
+| `scripts/generate_model_v2_model_family_comparison_report.py` | `src/fraud_detection/reports/generate_model_family_comparison_report.py` |
+| `scripts/generate_model_v2_recall_improvement_report.py` | `src/fraud_detection/reports/generate_recall_improvement_report.py` |
+| `scripts/generate_model_v2_threshold_selection_report.py` | `src/fraud_detection/reports/generate_threshold_selection_report.py` |
+| `scripts/smoke_check_model_v2_data_flow.py` | `src/fraud_detection/bundles/smoke_check_data_flow.py` |
+| `scripts/validate_model_v2_catboost_artifacts.py` | `src/fraud_detection/bundles/validate_catboost_bundle.py` |
+| `tests/test_feature_engineering_v2.py` | `tests/test_catboost_features.py` |
+| `tests/test_model_v2_catboost_artifact_creation.py` | `tests/test_catboost_artifact_creation.py` |
+| `tests/test_model_v2_catboost_artifact_validation.py` | `tests/test_catboost_artifact_validation.py` |
+| `tests/test_model_v2_catboost_tuning.py` | `tests/test_catboost_tuning.py` |
+| `tests/test_model_v2_catboost_tuning_report.py` | `tests/test_catboost_tuning_report.py` |
+| `tests/test_model_v2_controlled_weight_search.py` | `tests/test_controlled_weight_search.py` |
+| `tests/test_model_v2_controlled_weight_search_report.py` | `tests/test_controlled_weight_search_report.py` |
+| `tests/test_model_v2_cost_sensitive_policy.py` | `tests/test_cost_sensitive_policy.py` |
+| `tests/test_model_v2_cost_sensitive_policy_report.py` | `tests/test_cost_sensitive_policy_report.py` |
+| `tests/test_model_v2_data_flow_smoke_check.py` | `tests/test_data_flow_smoke_check.py` |
+| `tests/test_model_v2_deep_learning_baseline.py` | `tests/test_deep_learning_baseline.py` |
+| `tests/test_model_v2_deep_learning_baseline_report.py` | `tests/test_deep_learning_baseline_report.py` |
+| `tests/test_model_v2_false_negative_analysis.py` | `tests/test_false_negative_analysis.py` |
+| `tests/test_model_v2_false_negative_analysis_report.py` | `tests/test_false_negative_analysis_report.py` |
+| `tests/test_model_v2_final_policy_validation.py` | `tests/test_final_policy_validation.py` |
+| `tests/test_model_v2_final_policy_validation_report.py` | `tests/test_final_policy_validation_report.py` |
+| `tests/test_model_v2_model_family_comparison.py` | `tests/test_model_family_comparison.py` |
+| `tests/test_model_v2_model_family_comparison_report.py` | `tests/test_model_family_comparison_report.py` |
+| `tests/test_model_v2_recall_improvement.py` | `tests/test_recall_improvement.py` |
+| `tests/test_model_v2_recall_improvement_report.py` | `tests/test_recall_improvement_report.py` |
+| `tests/test_model_v2_threshold_selection_report.py` | `tests/test_threshold_selection_report.py` |
+| `tests/test_threshold_evaluation_v2.py` | `tests/test_threshold_evaluation.py` |
+| `tests/test_threshold_selection_v2.py` | `tests/test_threshold_selection.py` |
+| `tests/test_train_lgbm_v2.py` | `tests/test_train_lgbm_candidate.py` |
+| `tests/test_training_pipeline_v2.py` | `tests/test_train_catboost_pipeline.py` |
+| `ml/inference/predict.py` | `src/fraud_detection/serving/predict_lightgbm.py` |
+| `ml/inference/predict_catboost.py` | `src/fraud_detection/serving/predict_catboost.py` |
+| `ml/monitoring/metrics_file_logger.py` | `src/fraud_detection/serving/telemetry/metrics_file_logger.py` |
+| `ml/pipelines/inference_pipeline.py` | `src/fraud_detection/serving/inference_pipeline.py` |
+| `ml/pipelines/streaming_inference_pipeline.py` | `src/fraud_detection/serving/streaming/inference_pipeline.py` |
+| `ml/pipelines/training_pipeline.py` | `src/fraud_detection/training/train_legacy_lightgbm.py` |
+| `ml/pipelines/training_pipeline_v2.py` | `src/fraud_detection/training/catboost_training.py` |
+| `ml/training/evaluate.py` | `src/fraud_detection/evaluation/evaluate.py` |
+| `ml/training/feature_engineering.py` | `src/fraud_detection/features/lightgbm_features.py` |
+| `ml/training/feature_engineering_v2.py` | `src/fraud_detection/features/catboost_features.py` |
+| `ml/training/train_lgbm.py` | `src/fraud_detection/training/train_lightgbm.py` |
+| `ml/training/train_lgbm_v2.py` | `src/fraud_detection/training/train_lightgbm_candidate.py` |
+| `ml/utils/run_manifest.py` | `src/fraud_detection/training/run_manifest.py` |
+| `ml/utils/threshold.py` | `src/fraud_detection/evaluation/threshold.py` |
+| `ml/utils/threshold_evaluation_v2.py` | `src/fraud_detection/evaluation/threshold_evaluation.py` |
+| `ml/utils/threshold_selection_v2.py` | `src/fraud_detection/evaluation/threshold_selection.py` |
+| `ml/experiments/model_v2_catboost_tuning.py` | `src/fraud_detection/experiments/catboost_tuning.py` |
+| `ml/experiments/model_v2_controlled_weight_search.py` | `src/fraud_detection/experiments/controlled_weight_search.py` |
+| `ml/experiments/model_v2_cost_sensitive_policy.py` | `src/fraud_detection/experiments/cost_sensitive_policy.py` |
+| `ml/experiments/model_v2_deep_learning_baseline.py` | `src/fraud_detection/experiments/deep_learning_baseline.py` |
+| `ml/experiments/model_v2_false_negative_analysis.py` | `src/fraud_detection/experiments/false_negative_analysis.py` |
+| `ml/experiments/model_v2_final_policy_validation.py` | `src/fraud_detection/experiments/final_policy_validation.py` |
+| `ml/experiments/model_v2_model_family_comparison.py` | `src/fraud_detection/experiments/model_family_comparison.py` |
+| `ml/experiments/model_v2_recall_improvement.py` | `src/fraud_detection/experiments/recall_improvement.py` |
+| `scripts/build_curated_dataset.py` | `src/fraud_detection/data/build_curated_dataset.py` |
+| `scripts/ingest_raw_to_parquet.py` | `src/fraud_detection/data/ingest_raw_to_parquet.py` |
+| `ml/inference/__init__.py` | `src/fraud_detection/features/__init__.py` |
+| `ml/pipelines/__init__.py` | `src/fraud_detection/training/__init__.py` |
+| `ml/utils/__init__.py` | `src/fraud_detection/evaluation/__init__.py` |
+| `ml/monitoring/__init__.py` | `src/fraud_detection/serving/telemetry/__init__.py` |
+| `ml/monitoring/data_drift.py` | `src/fraud_detection/serving/telemetry/data_drift.py` |
+| `ml/monitoring/health.py` | `src/fraud_detection/serving/telemetry/health.py` |
+| `ml/monitoring/logging_config.py` | `src/fraud_detection/serving/telemetry/logging_config.py` |
+| `ml/monitoring/metrics.py` | `src/fraud_detection/serving/telemetry/metrics.py` |
+| `ml/monitoring/model_metrics.py` | `src/fraud_detection/serving/telemetry/model_metrics.py` |
+| `ml/monitoring/prediction_monitor.py` | `src/fraud_detection/serving/telemetry/prediction_monitor.py` |
+| `ml/monitoring/tracing.py` | `src/fraud_detection/serving/telemetry/tracing.py` |
 
 ## Old to new paths
 
@@ -71,68 +173,36 @@ These paths are proposed for separate, approved batches. This table does not des
 
 | Existing path | Proposed path |
 | --- | --- |
-| `api/Dockerfile` | `deploy/docker/api.Dockerfile` |
-| `api/streaming/Dockerfile` | `deploy/docker/streaming.Dockerfile` |
-| `configs/feature_engineering_v2.yaml` | `configs/catboost_features.yaml` |
-| `ml/experiments/model_v2_catboost_tuning.py` | `ml/experiments/catboost_tuning.py` |
-| `ml/experiments/model_v2_controlled_weight_search.py` | `ml/experiments/controlled_weight_search.py` |
-| `ml/experiments/model_v2_cost_sensitive_policy.py` | `ml/experiments/cost_sensitive_policy.py` |
-| `ml/experiments/model_v2_deep_learning_baseline.py` | `ml/experiments/deep_learning_baseline.py` |
-| `ml/experiments/model_v2_false_negative_analysis.py` | `ml/experiments/false_negative_analysis.py` |
-| `ml/experiments/model_v2_final_policy_validation.py` | `ml/experiments/final_policy_validation.py` |
-| `ml/experiments/model_v2_model_family_comparison.py` | `ml/experiments/model_family_comparison.py` |
-| `ml/experiments/model_v2_recall_improvement.py` | `ml/experiments/recall_improvement.py` |
-| `ml/inference/predict_v2.py` | `ml/inference/predict_catboost.py` |
-| `ml/pipelines/training_pipeline_v2.py` | `ml/pipelines/train_catboost_pipeline.py` |
-| `ml/training/train_lgbm_v2.py` | `ml/training/train_lgbm_candidate.py` |
-| `ml/utils/threshold_evaluation_v2.py` | `ml/utils/threshold_evaluation.py` |
-| `ml/utils/threshold_selection_v2.py` | `ml/utils/threshold_selection.py` |
-| `monitoring/grafana/dashboards/model_v2_api_dashboard.json` | `monitoring/grafana/dashboards/fraud-inference.json` |
-| `notebooks/03_model_v2_data_quality_audit.ipynb` | `notebooks/03_data_quality_audit.ipynb` |
-| `scripts/build_curated_dataset.py` | `scripts/data/build_curated_dataset.py` |
-| `scripts/create_model_v2_catboost_artifacts.py` | `scripts/model/create_catboost_bundle.py` |
-| `scripts/generate_model_v2_catboost_tuning_report.py` | `scripts/reports/generate_catboost_tuning_report.py` |
-| `scripts/generate_model_v2_controlled_weight_search_report.py` | `scripts/reports/generate_controlled_weight_search_report.py` |
-| `scripts/generate_model_v2_cost_sensitive_policy_report.py` | `scripts/reports/generate_cost_sensitive_policy_report.py` |
-| `scripts/generate_model_v2_deep_learning_baseline_report.py` | `scripts/reports/generate_deep_learning_baseline_report.py` |
-| `scripts/generate_model_v2_false_negative_analysis_report.py` | `scripts/reports/generate_false_negative_analysis_report.py` |
-| `scripts/generate_model_v2_final_policy_validation_report.py` | `scripts/reports/generate_final_policy_validation_report.py` |
-| `scripts/generate_model_v2_model_family_comparison_report.py` | `scripts/reports/generate_model_family_comparison_report.py` |
-| `scripts/generate_model_v2_recall_improvement_report.py` | `scripts/reports/generate_recall_improvement_report.py` |
-| `scripts/generate_model_v2_threshold_selection_report.py` | `scripts/reports/generate_threshold_selection_report.py` |
-| `scripts/ingest_raw_to_parquet.py` | `scripts/data/ingest_raw_to_parquet.py` |
-| `scripts/smoke_check_model_v2_data_flow.py` | `scripts/model/smoke_check_data_flow.py` |
-| `scripts/validate_model_v2_catboost_artifacts.py` | `scripts/model/validate_catboost_bundle.py` |
 | `tests/test_api.py` | `tests/api/test_api.py` |
 | `tests/test_data_pipeline.py` | `tests/data/test_data_pipeline.py` |
 | `tests/test_feature_contract_guards.py` | `tests/ml/test_feature_contract_guards.py` |
-| `tests/test_feature_engineering_v2.py` | `tests/ml/test_catboost_features.py` |
+| `tests/test_catboost_features.py` | `tests/ml/test_catboost_features.py` |
 | `tests/test_grafana_dashboard.py` | `tests/operations/test_grafana_dashboard.py` |
 | `tests/test_inference.py` | `tests/ml/test_inference.py` |
 | `tests/test_model_artifacts.py` | `tests/ml/test_model_artifacts.py` |
-| `tests/test_model_v2_catboost_artifact_creation.py` | `tests/ml/test_catboost_artifact_creation.py` |
-| `tests/test_model_v2_catboost_artifact_validation.py` | `tests/ml/test_catboost_artifact_validation.py` |
-| `tests/test_model_v2_catboost_tuning.py` | `tests/ml/test_catboost_tuning.py` |
-| `tests/test_model_v2_catboost_tuning_report.py` | `tests/reports/test_catboost_tuning_report.py` |
-| `tests/test_model_v2_controlled_weight_search.py` | `tests/ml/test_controlled_weight_search.py` |
-| `tests/test_model_v2_controlled_weight_search_report.py` | `tests/reports/test_controlled_weight_search_report.py` |
-| `tests/test_model_v2_cost_sensitive_policy.py` | `tests/ml/test_cost_sensitive_policy.py` |
-| `tests/test_model_v2_cost_sensitive_policy_report.py` | `tests/reports/test_cost_sensitive_policy_report.py` |
-| `tests/test_model_v2_data_flow_smoke_check.py` | `tests/data/test_data_flow_smoke_check.py` |
-| `tests/test_model_v2_deep_learning_baseline.py` | `tests/ml/test_deep_learning_baseline.py` |
-| `tests/test_model_v2_deep_learning_baseline_report.py` | `tests/reports/test_deep_learning_baseline_report.py` |
-| `tests/test_model_v2_false_negative_analysis.py` | `tests/ml/test_false_negative_analysis.py` |
-| `tests/test_model_v2_false_negative_analysis_report.py` | `tests/reports/test_false_negative_analysis_report.py` |
-| `tests/test_model_v2_final_policy_validation.py` | `tests/ml/test_final_policy_validation.py` |
-| `tests/test_model_v2_final_policy_validation_report.py` | `tests/reports/test_final_policy_validation_report.py` |
-| `tests/test_model_v2_model_family_comparison.py` | `tests/ml/test_model_family_comparison.py` |
-| `tests/test_model_v2_model_family_comparison_report.py` | `tests/reports/test_model_family_comparison_report.py` |
-| `tests/test_model_v2_recall_improvement.py` | `tests/ml/test_recall_improvement.py` |
-| `tests/test_model_v2_recall_improvement_report.py` | `tests/reports/test_recall_improvement_report.py` |
-| `tests/test_model_v2_threshold_selection_report.py` | `tests/reports/test_threshold_selection_report.py` |
-| `tests/test_predict_v2.py` | `tests/ml/test_predict_catboost.py` |
-| `tests/test_threshold_evaluation_v2.py` | `tests/ml/test_threshold_evaluation.py` |
-| `tests/test_threshold_selection_v2.py` | `tests/ml/test_threshold_selection.py` |
-| `tests/test_train_lgbm_v2.py` | `tests/ml/test_train_lgbm_candidate.py` |
+| `tests/test_catboost_artifact_creation.py` | `tests/ml/test_catboost_artifact_creation.py` |
+| `tests/test_catboost_artifact_validation.py` | `tests/ml/test_catboost_artifact_validation.py` |
+| `tests/test_catboost_tuning.py` | `tests/ml/test_catboost_tuning.py` |
+| `tests/test_catboost_tuning_report.py` | `tests/reports/test_catboost_tuning_report.py` |
+| `tests/test_controlled_weight_search.py` | `tests/ml/test_controlled_weight_search.py` |
+| `tests/test_controlled_weight_search_report.py` | `tests/reports/test_controlled_weight_search_report.py` |
+| `tests/test_cost_sensitive_policy.py` | `tests/ml/test_cost_sensitive_policy.py` |
+| `tests/test_cost_sensitive_policy_report.py` | `tests/reports/test_cost_sensitive_policy_report.py` |
+| `tests/test_data_flow_smoke_check.py` | `tests/data/test_data_flow_smoke_check.py` |
+| `tests/test_deep_learning_baseline.py` | `tests/ml/test_deep_learning_baseline.py` |
+| `tests/test_deep_learning_baseline_report.py` | `tests/reports/test_deep_learning_baseline_report.py` |
+| `tests/test_false_negative_analysis.py` | `tests/ml/test_false_negative_analysis.py` |
+| `tests/test_false_negative_analysis_report.py` | `tests/reports/test_false_negative_analysis_report.py` |
+| `tests/test_final_policy_validation.py` | `tests/ml/test_final_policy_validation.py` |
+| `tests/test_final_policy_validation_report.py` | `tests/reports/test_final_policy_validation_report.py` |
+| `tests/test_model_family_comparison.py` | `tests/ml/test_model_family_comparison.py` |
+| `tests/test_model_family_comparison_report.py` | `tests/reports/test_model_family_comparison_report.py` |
+| `tests/test_recall_improvement.py` | `tests/ml/test_recall_improvement.py` |
+| `tests/test_recall_improvement_report.py` | `tests/reports/test_recall_improvement_report.py` |
+| `tests/test_threshold_selection_report.py` | `tests/reports/test_threshold_selection_report.py` |
+| `tests/test_predict_catboost.py` | `tests/ml/test_predict_catboost.py` |
+| `tests/test_threshold_evaluation.py` | `tests/ml/test_threshold_evaluation.py` |
+| `tests/test_threshold_selection.py` | `tests/ml/test_threshold_selection.py` |
+| `tests/test_train_lgbm_candidate.py` | `tests/ml/test_train_lgbm_candidate.py` |
 | `tests/test_training.py` | `tests/ml/test_training.py` |
-| `tests/test_training_pipeline_v2.py` | `tests/ml/test_train_catboost_pipeline.py` |
+| `tests/test_train_catboost_pipeline.py` | `tests/ml/test_train_catboost_pipeline.py` |

@@ -38,7 +38,9 @@ offline = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["api", "api.*", "ml", "ml.*"]
+where = ["src"]
+include = ["fraud_detection", "fraud_detection.*", "ml", "ml.training"]
+namespaces = false
 
 [tool.ruff]
 target-version = "py312"

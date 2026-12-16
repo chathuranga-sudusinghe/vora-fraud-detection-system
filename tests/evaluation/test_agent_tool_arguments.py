@@ -1,4 +1,4 @@
-from ml.agents.tools import extract_tool_arguments
+from fraud_detection.agents.tools import extract_tool_arguments
 
 
 def test_extracts_structured_tool_arguments():

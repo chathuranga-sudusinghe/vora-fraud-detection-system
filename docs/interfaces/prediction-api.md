@@ -9,7 +9,7 @@ The Vora Fraud Detection System API provides a FastAPI REST interface for fraud 
 The current API serves:
 
 - Model v1 LightGBM predictions through `POST /predict`
-- Model v2 CatBoost predictions through `POST /predict/v2`
+- CatBoost predictions through `POST /predict/catboost`
 - Prometheus-compatible metrics through `GET /metrics/`
 
 ## Base URL
@@ -88,9 +88,9 @@ Error response:
 }
 ```
 
-### POST /predict/v2
+### POST /predict/catboost
 
-Model v2 fraud prediction endpoint.
+CatBoost fraud prediction endpoint. During the migration, `POST /predict/v2` remains a compatibility alias with the same request, response, and error behavior. Use `POST /predict/catboost` for clients and verify their migration before retiring the alias.
 
 Model family: CatBoost
 
