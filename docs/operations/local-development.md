@@ -6,8 +6,8 @@ For v1.0.0 scope and acceptance criteria, see the [MVP release plan](../planning
 
 This document describes the existing local Docker Compose foundation for Vora Fraud Detection System.
 
-The `v0.5.0` rollback baseline covers model bundle creation, bundle and feature
-contract verification, and scoring with the accepted bundle. Kafka and Airflow
+The `v0.5.0` rollback baseline uses a single CatBoost bundle and the
+`POST /predict/catboost` scoring route. Kafka and Airflow
 integration belong to the [v1.0.0 delivery plan](../planning/mvp-plan.md#delivery-sequence).
 
 The default local stack runs the FastAPI service at `fraud_detection.serving.main:app`.
@@ -131,9 +131,10 @@ docker build -t vora-fraud-detection-streaming:py312 -f deploy/docker/streaming.
 | `model_artifacts/` | `/app/model_artifacts` | Temporary read-only compatibility mount until the v0.5.0 bundle cutover |
 | `artifacts/metrics/` | `/app/artifacts/metrics` | Writable API metrics |
 
-Set `FDS_MODEL_ROOT=artifacts/models` for the API, standalone LightGBM scorer,
-and batch jobs once both accepted bundles are available under `lightgbm/` and
-`catboost/`. Compose passes the variable to the API. The Kafka consumer calls
+Set `FDS_MODEL_ROOT=artifacts/models` to use the canonical bundle layout for
+the API, standalone LightGBM scorer, and batch jobs. Supply the bundle
+subdirectory for each enabled model. Compose passes the variable to the API.
+The Kafka consumer calls
 the API over HTTP and does not load model files. Use the same approved bundle
 root throughout a batch run.
 
@@ -146,8 +147,8 @@ returns an error. A configured root disables legacy fallback for both models.
 
 While the variable is unset, LightGBM still reads `model_artifacts/`. CatBoost
 retains its existing selection rule, using `artifacts/models/catboost/` when
-that directory exists and `model_artifacts/` otherwise. Remove the legacy mount
-and tracked bundles after verifying the v0.5.0 serving and batch cutover.
+that directory exists and `model_artifacts/` otherwise. Verify compatibility
+before retiring legacy mounts or bundles.
 
 For an Owner-run reproduction, use `python -m fraud_detection.bundles.create_catboost_bundle --device GPU --confirm-test-evaluation --write-artifacts --output-dir <run-directory>/bundle`
 after approving the held-out Test evaluation and the device. Use `--device CPU`
@@ -195,6 +196,48 @@ bundle unchanged during scoring. The batch command records `model_version`
 and `model_sha256` in the manifest alongside the model path. The version comes
 from the configured bundle metadata or is `v1` for the legacy bundle. The
 checksum is calculated from the same open model file used for scoring.
+
+## Rehearse the CatBoost-only rollback
+
+Set `FDS_SCORING_MODE=catboost-only` for the `v0.5.0` rollback. Compose
+passes this setting through and defaults to `dual` for local development.
+For a rehearsal without any LightGBM artifacts mounted, use a standalone
+container and mount only the verified CatBoost bundle.
+
+After the Owner approves the local build and model-bearing check, record the
+source revision and verify the archive against the published release digest.
+Run from the repository root:
+
+```bash
+git rev-parse HEAD
+sha256sum --check <<'SHA256'
+416d632ea257c939347428ba47fcdeab2df1f00fde3ede0e742471093f86e0b2  model_artifacts/model_v2_catboost_artifacts.zip
+SHA256
+```
+
+After the checksum passes, stage the six files from that archive under
+`tmp/catboost-rollback/bundle/`. Keep the archive filenames and omit
+LightGBM files. From the repository root:
+
+```bash
+docker build -t vora-fds-rollback:local -f deploy/docker/api.Dockerfile .
+docker run --rm --publish 127.0.0.1:8000:8000 \
+  --env FDS_SCORING_MODE=catboost-only \
+  --mount "type=bind,source=$PWD/tmp/catboost-rollback/bundle,target=/app/model_artifacts,readonly" \
+  vora-fds-rollback:local
+```
+
+With the container running, check `GET /health`, then send the synthetic
+sample in the [CatBoost prediction contract](../interfaces/prediction-api.md#post-predictcatboost)
+to `POST /predict/catboost`. Confirm the response identifies CatBoost with
+831 features, a `0.10` threshold, and the model version recorded in the
+verified archive metadata. Verify that the other scoring routes return
+`404` and that `GET /metrics/` remains available. Record the source revision,
+image identity, archive checksum, mode, and observed score. No reference
+score or numerical tolerance has been approved for this rehearsal. A
+successful request establishes that the restored bundle can score. Report
+score parity separately if a reference score and tolerance are approved.
+The first scoring request checks CatBoost readiness because loading is lazy.
 
 ## Start the API
 
@@ -267,7 +310,7 @@ Expected response:
 {"status":"healthy"}
 ```
 
-LightGBM prediction endpoint:
+LightGBM prediction endpoint in the default `dual` mode:
 
 ```bash
 curl -X POST http://localhost:8000/predict \
@@ -316,8 +359,10 @@ api_request_latency_seconds
 
 ## Notes
 
-- `/predict` remains the LightGBM endpoint.
-- Use `/predict/catboost` for CatBoost. The `/predict/v2` alias remains available until client migration is verified.
+- In `dual` mode, `/predict` serves LightGBM and the historical CatBoost
+  alias remains available for compatibility.
+- Use `/predict/catboost` for CatBoost. It is the only scoring route in
+  `catboost-only` mode.
 - This Compose foundation does not change prediction logic.
 - This Compose foundation does not modify model artifacts.
 - Airflow is a v1.0.0 work package with fresh PostgreSQL metadata storage and runtime-injected credentials.

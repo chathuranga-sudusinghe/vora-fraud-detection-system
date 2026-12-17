@@ -18,7 +18,7 @@ Target product release: `v1.0.0`. Status: proposed. Parent tracker: [#88](https:
 | Retrieve the result | `GET /api/v1/predictions/{transaction_id}` serves the persisted score and model version or the recorded terminal failure. The submission response represents pending processing while the worker has yet to publish a visible result. |
 | Review queue | Propose `GET /api/v1/review-queue` for an approved closed window. Return ranked items, window and policy identifiers, budget, and selected and deferred counts. Keep the queue result separate from a single-transaction scoring response. |
 | Release and document metadata | Product release `v1.0.0`. Use OpenAPI `info.version: 1.0.0` for the first approved API contract document. |
-| Existing routes | Preserve `POST /predict` and `POST /predict/catboost` through rollback baseline verification. Retain the `/predict/v2` alias until its callers migrate. At the approved product cutover, retire the rollback scoring routes and serve `POST /api/v1/predictions` with the newly accepted model. Before cutover, verify consumer migration and the rollback procedure. |
+| Existing routes | The `v0.5.0` rollback configuration serves only `POST /predict/catboost`. The default local configuration retains its existing LightGBM and CatBoost routes and historical alias for compatibility. At the approved product cutover, retire the legacy scoring routes and serve `POST /api/v1/predictions` with the newly accepted model. Before cutover, verify consumer migration and the rollback procedure. |
 | Model identity | Return the selected model's actual identity and version independently from the application release. Keep existing model bundle paths, persisted transformer imports, thresholds, and metric labels compatible during discovery and migration. |
 | Behavior | Validate the supported transaction feature schema. Define score semantics, request correlation, response and error shapes, access appropriate to intended exposure, and readiness behavior when the model is unavailable. |
 
@@ -37,7 +37,7 @@ Require an `Idempotency-Key` HTTP header on `POST /api/v1/predictions`. For v1.0
 
 **Title** — Implement and verify the v1.0.0 prediction API
 
-**Scope** — Add the approved canonical scoring contract to the existing FastAPI backend after the structure and packaging baseline is accepted. Verify the existing routes against the foundation baseline. Integrate the newly accepted model and migrate clients to the canonical route before retiring both legacy paths at approved cutover. Publish an OpenAPI contract suitable for frontend integration.
+**Scope** — Add the approved canonical scoring contract to the existing FastAPI backend after the structure and packaging baseline is accepted. Verify the existing routes against the foundation baseline. Integrate the newly accepted model and migrate clients to the canonical route before retiring legacy scoring routes at approved cutover. Publish an OpenAPI contract suitable for frontend integration.
 
 **Acceptance criteria**
 
