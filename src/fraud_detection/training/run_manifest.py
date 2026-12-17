@@ -128,6 +128,9 @@ def build_batch_manifest(
     curated_parquet: Path,
     predictions_parquet: Path,
     model_path: Path,
+    *,
+    model_version: str,
+    model_sha256: str,
     extra_inputs: Optional[Dict[str, Any]] = None,
 ) -> RunManifest:
 
@@ -149,6 +152,8 @@ def build_batch_manifest(
         "predictions_exists": predictions_parquet.exists(),
         "model_path": str(model_path),
         "model_exists": model_path.exists(),
+        "model_version": model_version,
+        "model_sha256": model_sha256,
     }
 
     return RunManifest(

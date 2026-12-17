@@ -186,6 +186,16 @@ known from a verified split record. The manifest otherwise records a null
 cutoff. The API continues to use the existing LightGBM serving bundle until
 a candidate and its compatibility checks are approved.
 
+### LightGBM batch scoring
+
+The batch scorer requires the curated Parquet columns, the bundle feature
+list, and the model's feature names to match in order. A mismatch stops the
+batch before it writes predictions or a success manifest. Keep the selected
+bundle unchanged during scoring. The batch command records `model_version`
+and `model_sha256` in the manifest alongside the model path. The version comes
+from the configured bundle metadata or is `v1` for the legacy bundle. The
+checksum is calculated from the same open model file used for scoring.
+
 ## Start the API
 
 From the repository root:
