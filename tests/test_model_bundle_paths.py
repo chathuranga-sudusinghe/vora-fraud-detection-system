@@ -1,4 +1,5 @@
 import json
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -115,13 +116,16 @@ def test_complete_bundle_is_shared_by_serving_and_batch_callers(
     )
 
     frame = pd.DataFrame({"amount": [20.0]})
-    model = SimpleNamespace(predict_proba=lambda _: np.array([[0.25, 0.75]]))
+    model = SimpleNamespace(
+        booster_=SimpleNamespace(feature_name=lambda: ["amount"]),
+        predict_proba=lambda _: np.array([[0.25, 0.75]]),
+    )
     transformer = SimpleNamespace(transform=lambda data: data)
     loaded = []
     outputs = []
 
-    def load_stub(path):
-        path = path.resolve()
+    def load_stub(source):
+        path = (source if isinstance(source, Path) else Path(source.name)).resolve()
         assert path.parent == bundle
         loaded.append(path.name)
         return {"model.joblib": model, "feature_transformer.joblib": transformer}[
@@ -149,3 +153,120 @@ def test_complete_bundle_is_shared_by_serving_and_batch_callers(
         tmp_path / "test_batch_curated.parquet",
         tmp_path / "test_batch_predictions.parquet",
     ]
+
+
+@pytest.fixture(params=["legacy", "configured"])
+def batch_bundle(request, monkeypatch, tmp_path):
+    monkeypatch.setattr(run_batch_prediction, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(run_batch_prediction, "CURATED_DIR", tmp_path / "curated")
+    if request.param == "configured":
+        monkeypatch.setenv("FDS_MODEL_ROOT", str(tmp_path / "models"))
+        directory = tmp_path / "models" / "lightgbm"
+        filenames = LIGHTGBM_BUNDLE_FILES
+        version = "lightgbm-candidate"
+    else:
+        monkeypatch.delenv("FDS_MODEL_ROOT", raising=False)
+        directory = tmp_path / "model_artifacts"
+        filenames = LEGACY_LIGHTGBM_BUNDLE_FILES
+        version = "v1"
+
+    directory.mkdir(parents=True)
+    paths = {key: directory / name for key, name in filenames.items()}
+    for path in paths.values():
+        path.touch()
+    model_bytes = b"synthetic model file used by a load stub"
+    paths["model"].write_bytes(model_bytes)
+    paths["feature_columns"].write_text(json.dumps(["amount", "hour"]), encoding="utf-8")
+    if "metadata" in paths:
+        paths["metadata"].write_text(json.dumps({"model_version": version}), encoding="utf-8")
+    return paths, version, model_bytes
+
+
+def test_batch_manifest_identifies_the_loaded_model(batch_bundle, monkeypatch):
+    paths, version, model_bytes = batch_bundle
+    frame = pd.DataFrame({"amount": [20.0], "hour": [4]})
+    predictions = []
+    manifests = []
+
+    def load_stub(source):
+        model_path = Path(source.name)
+        assert model_path == paths["model"]
+        model_path.rename(model_path.with_suffix(".original"))
+        model_path.write_bytes(b"replacement model bytes")
+        assert source.read() == model_bytes
+        return SimpleNamespace(
+            booster_=SimpleNamespace(feature_name=lambda: ["amount", "hour"]),
+            predict_proba=lambda data: np.array([[0.25, 0.75]]),
+        )
+
+    monkeypatch.setattr(joblib, "load", load_stub)
+    monkeypatch.setattr(pd, "read_parquet", lambda path: frame)
+    monkeypatch.setattr(
+        pd.DataFrame, "to_parquet", lambda self, path, **kwargs: predictions.append(self)
+    )
+    monkeypatch.setattr(
+        run_batch_prediction,
+        "write_manifest",
+        lambda manifest, directory: manifests.append((manifest, directory)),
+    )
+
+    run_id = run_batch_prediction.run_with_manifest()
+
+    assert len(predictions) == 1
+    assert predictions[0]["fraud_probability"].tolist() == [0.75]
+    [(manifest, directory)] = manifests
+    assert directory == run_batch_prediction.PROJECT_ROOT / "artifacts" / "runs" / run_id
+    assert manifest.outputs["model_path"] == str(paths["model"])
+    assert manifest.outputs["model_version"] == version
+    assert manifest.outputs["model_sha256"] == sha256(model_bytes).hexdigest()
+
+
+@pytest.mark.parametrize("batch_bundle", ["configured"], indirect=True)
+def test_batch_rejects_missing_configured_model_version(batch_bundle, monkeypatch):
+    paths, _, _ = batch_bundle
+    paths["metadata"].write_text("{}", encoding="utf-8")
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Missing model version must stop the batch before data or model I/O.")
+
+    monkeypatch.setattr(pd, "read_parquet", unexpected)
+    monkeypatch.setattr(joblib, "load", unexpected)
+    with pytest.raises(ValueError, match="metadata must identify the model version"):
+        run_batch_prediction.run_with_manifest()
+
+
+@pytest.mark.parametrize(
+    ("columns", "bundle_columns", "booster_columns", "error"),
+    [
+        (["hour", "amount"], ["amount", "hour"], ["amount", "hour"], "Curated batch columns"),
+        (["amount"], ["amount", "hour"], ["amount", "hour"], "Curated batch columns"),
+        (["amount", "hour", "extra"], ["amount", "hour"], ["amount", "hour"], "Curated batch columns"),
+        (["amount", "amount"], ["amount", "hour"], ["amount", "hour"], "Curated batch columns"),
+        (["amount", "hour"], ["amount", "amount"], ["amount", "hour"], "unique names"),
+        (["amount", "hour"], ["amount", 1], ["amount", "hour"], "unique names"),
+        (["amount", "hour"], ["amount", "hour"], ["hour", "amount"], "booster feature names"),
+    ],
+)
+def test_batch_rejects_invalid_feature_order_before_prediction_or_writes(
+    columns, bundle_columns, booster_columns, error, batch_bundle, monkeypatch
+):
+    paths, _, _ = batch_bundle
+    paths["feature_columns"].write_text(json.dumps(bundle_columns), encoding="utf-8")
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("An invalid batch must not predict or write output.")
+
+    monkeypatch.setattr(pd, "read_parquet", lambda path: pd.DataFrame(columns=columns))
+    monkeypatch.setattr(
+        joblib,
+        "load",
+        lambda source: SimpleNamespace(
+            booster_=SimpleNamespace(feature_name=lambda: booster_columns),
+            predict_proba=unexpected,
+        ),
+    )
+    monkeypatch.setattr(pd.DataFrame, "to_parquet", unexpected)
+    monkeypatch.setattr(run_batch_prediction, "write_manifest", unexpected)
+
+    with pytest.raises(ValueError, match=error):
+        run_batch_prediction.run_with_manifest()
