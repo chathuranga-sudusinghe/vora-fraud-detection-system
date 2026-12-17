@@ -6,11 +6,15 @@ The setup below describes the existing implementation. See the [legacy API snaps
 
 The Vora Fraud Detection System API provides a FastAPI REST interface for fraud prediction.
 
-The current API serves:
+The default API configuration serves:
 
 - LightGBM predictions through `POST /predict`
 - CatBoost predictions through `POST /predict/catboost`
 - Prometheus-compatible metrics through `GET /metrics/`
+
+For the `v0.5.0` rollback, set `FDS_SCORING_MODE=catboost-only`. In this
+mode, `POST /predict/catboost` is the only scoring route and the API starts
+without loading LightGBM artifacts. Health and metrics remain available.
 
 ## Base URL
 
@@ -90,7 +94,10 @@ Error response:
 
 ### POST /predict/catboost
 
-CatBoost fraud prediction endpoint. During the migration, `POST /predict/v2` remains a compatibility alias with the same request, response, and error behavior. Use `POST /predict/catboost` for clients and verify their migration before retiring the alias.
+CatBoost fraud prediction endpoint. In the default configuration,
+`POST /predict/v2` remains a compatibility alias with the same request,
+response, and error behavior. Clients using the rollback configuration
+must use `POST /predict/catboost`.
 
 Model family: CatBoost
 

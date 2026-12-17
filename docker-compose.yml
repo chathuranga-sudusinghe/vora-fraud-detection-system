@@ -48,6 +48,7 @@
     environment:
       PYTHONUNBUFFERED: "1"
       FDS_MODEL_ROOT: "${FDS_MODEL_ROOT:-}"
+      FDS_SCORING_MODE: "${FDS_SCORING_MODE:-dual}"
     volumes:
       - ./model_artifacts:/app/model_artifacts:ro
       - ./artifacts/models:/app/artifacts/models:ro

@@ -1,4 +1,5 @@
 import logging
+import os
 import time
 
 import pandas as pd
@@ -18,6 +19,10 @@ from fraud_detection.serving.telemetry.metrics_file_logger import log_api_metric
 # -----------------------------
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+SCORING_MODE = os.getenv("FDS_SCORING_MODE", "dual")
+if SCORING_MODE not in {"dual", "catboost-only"}:
+    raise ValueError("FDS_SCORING_MODE must be 'dual' or 'catboost-only'.")
 
 
 # -----------------------------
@@ -49,7 +54,7 @@ app.mount("/metrics", metrics_app)
 # -----------------------------
 # Load Model at Startup
 # -----------------------------
-predictor = FraudPredictor()
+predictor = FraudPredictor() if SCORING_MODE == "dual" else None
 # CatBoost artifacts load lazily on the first CatBoost scoring request.
 catboost_predictor = CatBoostPredictor()
 
@@ -86,8 +91,10 @@ def health():
 # -----------------------------
 # LightGBM prediction endpoint
 # -----------------------------
-@app.post("/predict")
 def predict(transaction: TransactionInput):
+    if predictor is None:
+        raise HTTPException(status_code=404, detail="Not Found")
+
     start_time = time.time()
     metric_labels = {
         **LIGHTGBM_METRIC_LABELS,
@@ -136,6 +143,10 @@ def predict(transaction: TransactionInput):
         raise HTTPException(status_code=500, detail="Prediction error")
 
 
+if SCORING_MODE == "dual":
+    app.add_api_route("/predict", predict, methods=["POST"])
+
+
 # -----------------------------
 # CatBoost Prediction Endpoint
 # -----------------------------
@@ -144,9 +155,14 @@ def predict_catboost(transaction: TransactionInput):
     return _predict_catboost(transaction, "/predict/catboost")
 
 
-@app.post("/predict/v2", include_in_schema=False)
 def predict_catboost_legacy(transaction: TransactionInput):
     return _predict_catboost(transaction, "/predict/v2")
+
+
+if SCORING_MODE == "dual":
+    app.add_api_route(
+        "/predict/v2", predict_catboost_legacy, methods=["POST"], include_in_schema=False
+    )
 
 
 def _predict_catboost(transaction: TransactionInput, endpoint: str):
