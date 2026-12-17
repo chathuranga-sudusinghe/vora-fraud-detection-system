@@ -4,34 +4,28 @@ Training Pipeline
 Orchestrates full model training workflow.
 """
 
-from fraud_detection.paths import workspace_root
-"""  
-# def format 
-
-def run_training_pipeline(...):
-    Feature engineering
-    Model training
-    Threshold optimization
-    Evaluation
-    Save artifacts
-    return metrics
-
-def call  
-
-"""
+import argparse
+import json
+import logging
+import subprocess
+from os import fstat
+from pathlib import Path
 
 import joblib
-import json
 import pandas as pd
 
-from fraud_detection.features.lightgbm_features import FraudFeatureEngineeringEngine
-from fraud_detection.training.train_lightgbm import train_lightgbm
 from fraud_detection.evaluation.evaluate import evaluate_model
 from fraud_detection.evaluation.threshold import find_optimal_threshold
-from pathlib import Path
-from fraud_detection.training.run_manifest import new_run_id, build_training_manifest, write_manifest
-
-import logging
+from fraud_detection.features.lightgbm_features import FraudFeatureEngineeringEngine
+from fraud_detection.paths import workspace_root
+from fraud_detection.training.run_manifest import (
+    build_training_manifest,
+    file_sha256,
+    get_git_sha,
+    new_run_id,
+    write_manifest,
+)
+from fraud_detection.training.train_lightgbm import train_lightgbm
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
@@ -39,7 +33,8 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
 
-LIGHTGBM_CANDIDATE_ROOT = workspace_root() / "artifacts" / "models" / "lightgbm"
+LIGHTGBM_CANDIDATE_ROOT = workspace_root() / "tmp" / "lightgbm"
+
 
 def run_training_pipeline(
     X_train: pd.DataFrame,
@@ -53,11 +48,14 @@ def run_training_pipeline(
     Full training workflow.
     """
 
-    candidate_root = LIGHTGBM_CANDIDATE_ROOT.resolve()
-    if candidate_root != LIGHTGBM_CANDIDATE_ROOT:
+    candidate_root = LIGHTGBM_CANDIDATE_ROOT
+    if candidate_root.resolve() != candidate_root:
         raise ValueError("LightGBM candidate root must not use symlinks.")
-    artifact_dir = artifact_dir.resolve()
-    if artifact_dir == candidate_root or not artifact_dir.is_relative_to(candidate_root):
+    artifact_dir = artifact_dir.absolute()
+    if (
+        artifact_dir.resolve() != artifact_dir
+        or artifact_dir.parent != candidate_root
+    ):
         raise ValueError(f"Use a new run directory under {candidate_root}.")
     # Reserve a unique run directory before training. Existing bundles cannot be overwritten.
     artifact_dir.mkdir(parents=True, exist_ok=False)
@@ -122,68 +120,88 @@ def run_training_pipeline(
     with (artifact_dir / "threshold.json").open("w", encoding="utf-8") as f:
         json.dump({"threshold": optimal_threshold}, f)
 
-    return metrics #-------------------------------------------------------->#
-                                                                             #
-# =====================                                                      
-# ENTRY POINT                                                                #
-# =====================                                                      
-                                                                             #
-if __name__ == "__main__":                                                   
-                                                                             #
-    import pandas as pd                                      
+    return metrics
 
-    logger.info("Starting training pipeline execution...")                   #
-    PROJECT_ROOT = workspace_root()
-    RUN_ID = new_run_id("lightgbm")
-    artifact_dir = LIGHTGBM_CANDIDATE_ROOT / RUN_ID
 
-    # Load pre-split datasets                                                
-    X_train = pd.read_parquet("lakehouse/splits/X_train.parquet")            #
-    X_val = pd.read_parquet("lakehouse/splits/X_val.parquet")                     
-    y_train = pd.read_parquet("lakehouse/splits/y_train.parquet").squeeze()  #
-    y_val = pd.read_parquet("lakehouse/splits/y_val.parquet").squeeze()
-                                                                             #
-    metrics = run_training_pipeline(       #<------------------------------- #
-        X_train=X_train,
-        y_train=y_train,
-        X_val=X_val,
-        y_val=y_val,
+def read_split(path: Path) -> tuple[pd.DataFrame, str]:
+    # Both reads use the same open file, even if its pathname is replaced.
+    with path.open("rb") as source:
+        before = fstat(source.fileno())
+        digest = file_sha256(source)
+        source.seek(0)
+        frame = pd.read_parquet(source)
+        after = fstat(source.fileno())
+
+    if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+        raise ValueError(f"Input changed while reading {path.name}.")
+    return frame, digest
+
+
+def require_clean_source(project_root: Path) -> str:
+    status = subprocess.check_output(
+        ["git", "status", "--porcelain=v1", "--untracked-files=all"],
+        cwd=project_root,
+        text=True,
+    )
+    if status.strip():
+        raise ValueError("LightGBM candidate generation requires a clean Git checkout.")
+    git_sha = get_git_sha(project_root)
+    if git_sha is None:
+        raise ValueError("Unable to identify the LightGBM training source revision.")
+    return git_sha
+
+
+def main(*, split_cutoff_day: int | None = None) -> Path:
+    project_root = workspace_root()
+    git_sha = require_clean_source(project_root)
+
+    run_id = new_run_id("lightgbm")
+    artifact_dir = LIGHTGBM_CANDIDATE_ROOT / run_id
+    split_dir = project_root / "lakehouse" / "splits"
+    split_inputs = {}
+    frames = {}
+    for filename in ("X_train.parquet", "X_val.parquet", "y_train.parquet", "y_val.parquet"):
+        path = split_dir / filename
+        frame, digest = read_split(path)
+        frames[path.stem] = frame
+        split_inputs[f"{path.stem.lower()}_parquet"] = (path, digest)
+
+    metrics = run_training_pipeline(
+        X_train=frames["X_train"],
+        y_train=frames["y_train"].squeeze(axis="columns"),
+        X_val=frames["X_val"],
+        y_val=frames["y_val"].squeeze(axis="columns"),
         artifact_dir=artifact_dir,
     )
-
-    logger.info("Training completed successfully.")
-    logger.info(f"Final metrics: {metrics}")
-
-
-     # --- RUN MANIFEST (training) ---
-    
-    # Inputs/outputs you actually have in THIS script
-    train_parquet_path = PROJECT_ROOT / "lakehouse" / "splits" / "X_train.parquet" 
-
-    # outputs produced by this script
-    model_path = artifact_dir / "model.joblib"
-
+    if require_clean_source(project_root) != git_sha:
+        raise ValueError("LightGBM training source revision changed during the run.")
     manifest = build_training_manifest(
-        project_root=PROJECT_ROOT,
-        run_id=RUN_ID,
-        stage="training",
-        train_parquet=train_parquet_path,
-        model_path=model_path,
-        metrics=metrics,    # output from evaluate_model(...)
+        project_root=project_root,
+        run_id=run_id,
+        git_sha=git_sha,
+        split_inputs=split_inputs,
+        split_cutoff_day=split_cutoff_day,
+        model_path=artifact_dir / "model.joblib",
+        metrics=metrics,
         extra_outputs={
             "transformer_path": str(artifact_dir / "feature_transformer.joblib"),
             "metadata_path": str(artifact_dir / "metadata.json"),
             "threshold_path": str(artifact_dir / "threshold.json"),
             "feature_columns_path": str(artifact_dir / "feature_columns.json"),
-
-            # record split inputs too (repro)
-            "x_train_parquet": str(PROJECT_ROOT / "lakehouse" / "splits" / "X_train.parquet"),
-            "x_val_parquet": str(PROJECT_ROOT / "lakehouse" / "splits" / "X_val.parquet"),
-            "y_train_parquet": str(PROJECT_ROOT / "lakehouse" / "splits" / "y_train.parquet"),
-            "y_val_parquet": str(PROJECT_ROOT / "lakehouse" / "splits" / "y_val.parquet"),
         },
     )
+    manifest_path = write_manifest(manifest, artifact_dir)
+    logger.info("Training completed. Manifest written to %s", manifest_path)
+    logger.info("Final metrics: %s", metrics)
+    return manifest_path
 
-    write_manifest(manifest, PROJECT_ROOT / "artifacts" / "runs" / RUN_ID)
-    print(f"[RUN_ID] {RUN_ID}")
 
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Train a LightGBM rollback candidate.")
+    parser.add_argument(
+        "--split-cutoff-day",
+        type=int,
+        help="Last Train day from the verified chronological split record.",
+    )
+    args = parser.parse_args()
+    print(f"[RUN_ID] {main(split_cutoff_day=args.split_cutoff_day).parent.name}")

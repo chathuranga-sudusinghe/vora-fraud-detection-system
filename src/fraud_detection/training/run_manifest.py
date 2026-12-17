@@ -6,9 +6,9 @@ import json
 import subprocess
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
-from hashlib import sha256
+from hashlib import file_digest
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, BinaryIO, Dict, Optional
 
 import numpy as np
 
@@ -31,19 +31,17 @@ def _json_safe(obj: Any) -> Any:
 
 
 # Calculate SHA256 hash of a file
-def _file_sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
-    h = sha256()
-    with path.open("rb") as f:
-        while True:
-            chunk = f.read(chunk_size)
-            if not chunk:
-                break
-            h.update(chunk)
-    return h.hexdigest()
+def file_sha256(source: BinaryIO) -> str:
+    return file_digest(source, "sha256").hexdigest()
+
+
+def _file_sha256(path: Path) -> str:
+    with path.open("rb") as source:
+        return file_sha256(source)
 
 
 # Get Git commit SHA
-def _git_sha(project_root: Path) -> Optional[str]:
+def get_git_sha(project_root: Path) -> Optional[str]:
     try:
         out = subprocess.check_output(
             ["git", "rev-parse", "HEAD"],
@@ -89,22 +87,19 @@ def write_manifest(manifest: RunManifest, out_dir: Path) -> Path:
 def build_training_manifest(
     project_root: Path,
     run_id: str,
-    stage: str,
-    train_parquet: Path,
+    git_sha: str,
+    split_inputs: dict[str, tuple[Path, str]],
+    split_cutoff_day: int | None,
     model_path: Path,
     metrics: Dict[str, Any],
     extra_outputs: Optional[Dict[str, Any]] = None,
 ) -> RunManifest:
 
     created = datetime.now(timezone.utc).isoformat()
-    git_sha = _git_sha(project_root)
-
-    inputs = {
-        "train_parquet": str(train_parquet),
-        "train_parquet_sha256": _file_sha256(train_parquet)
-        if train_parquet.exists()
-        else None,
-    }
+    inputs: dict[str, Any] = {"split_cutoff_day": split_cutoff_day}
+    for name, (path, digest) in split_inputs.items():
+        inputs[name] = path.relative_to(project_root).as_posix()
+        inputs[f"{name}_sha256"] = digest
 
     outputs = {
         "model_path": str(model_path),
@@ -118,7 +113,7 @@ def build_training_manifest(
         run_id=run_id,
         created_utc=created,
         git_sha=git_sha,
-        stage=stage,
+        stage="training",
         inputs=inputs,
         outputs=outputs,
         metrics=metrics,
@@ -137,7 +132,7 @@ def build_batch_manifest(
 ) -> RunManifest:
 
     created = datetime.now(timezone.utc).isoformat()
-    git_sha = _git_sha(project_root)
+    git_sha = get_git_sha(project_root)
 
     inputs = {
         "curated_parquet": str(curated_parquet),

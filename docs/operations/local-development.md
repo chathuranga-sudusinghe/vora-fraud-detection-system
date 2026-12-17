@@ -174,10 +174,17 @@ ordered columns and dtypes on the approved inputs before accepting any rebuilt
 candidate. The earlier 438-feature observation applies to the historical
 reproduction recorded in the [feature-contract evidence](../evidence/feature-contract-reconciliation.md).
 
-The Owner-run LightGBM training command writes a distinct candidate under
-`artifacts/models/lightgbm/<run-id>/`. The API continues to use the existing
-LightGBM serving bundle until a candidate and its compatibility checks are
-approved. This LightGBM check is separate from the CatBoost rollback contract.
+The Owner-run LightGBM training command writes each candidate and its
+`manifest.json` together under the ignored `tmp/lightgbm/<run-id>/` directory.
+A run with no valid manifest is incomplete. The manifest records the source
+Git commit and repository-relative paths and SHA-256 values for the four Train
+and Validation feature and label files. Start from a clean checkout and keep
+the source revision and inputs unchanged during the run. The command checks
+the checkout before reading the splits and again before writing the manifest.
+Supply `--split-cutoff-day` with the last Train day only when it is
+known from a verified split record. The manifest otherwise records a null
+cutoff. The API continues to use the existing LightGBM serving bundle until
+a candidate and its compatibility checks are approved.
 
 ## Start the API
 
