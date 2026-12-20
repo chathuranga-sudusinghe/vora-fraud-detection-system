@@ -26,10 +26,6 @@ lakehouse/curated/
 lakehouse/splits/
 lakehouse/external/
 
-# keep transformation code
-!lakehouse/transformations/
-!lakehouse/transformations/**
-
 # Logs
 logs/
 *.log

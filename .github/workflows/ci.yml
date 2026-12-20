@@ -103,7 +103,7 @@ jobs:
           uv run --locked ruff check tests/test_api_contract.py
           uv run --locked ruff format --check tests/test_api_contract.py
           MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/fraud_detection/serving/main.py tests/test_api_contract.py
-          uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py tests/test_model_bundle_paths.py tests/test_predict_catboost.py
+          uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py tests/test_model_bundle_paths.py tests/test_predict_catboost.py tests/test_catboost_artifact_creation.py tests/test_catboost_artifact_validation.py
 
       - name: Build API and streaming images
         if: steps.scope.outputs.run_heavy == 'true'
