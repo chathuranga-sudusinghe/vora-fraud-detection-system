@@ -4,7 +4,7 @@ Target release: Vora Fraud Detection System (Vora FDS) `v1.0.0`.
 
 ## Existing baseline
 
-The repository separates `lakehouse/raw/`, `lakehouse/processed/`, `lakehouse/curated/`, and `lakehouse/splits/` from [transformation code](../../lakehouse/transformations). The existing pipelines read and write Parquet for intermediate and feature-ready data. The existing [ML pipeline](ml-pipeline.md) and historical model artifacts define the compatibility baseline.
+The repository separates `lakehouse/raw/`, `lakehouse/processed/`, `lakehouse/curated/`, and `lakehouse/splits/` from [transformation code](../../src/fraud_detection/data). The existing pipelines read and write Parquet for intermediate and feature-ready data. The existing [ML pipeline](ml-pipeline.md) and historical model artifacts define the compatibility baseline.
 
 ## Proposed v1.0.0 design
 

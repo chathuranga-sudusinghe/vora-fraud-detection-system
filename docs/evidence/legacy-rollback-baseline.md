@@ -4,8 +4,8 @@
 
 CatBoost is the single rollback model for `v0.5.0`, with
 `POST /predict/catboost` as its only scoring route. The rollback
-configuration uses `FDS_SCORING_MODE=catboost-only`. The runtime rehearsal
-with only the verified CatBoost bundle mounted remains pending.
+configuration uses `FDS_SCORING_MODE=catboost-only`. A fresh CatBoost
+candidate and its runtime rehearsal remain pending.
 
 ## Historical LightGBM feature contract
 
@@ -33,15 +33,38 @@ SHA-256, `416d632ea257c939347428ba47fcdeab2df1f00fde3ede0e742471093f86e0b2`.
 The archive validator in WSL on Python 3.12.3 confirmed all six expected
 files, 831 feature names, and the `0.10` threshold. The model and transformer
 deserialized successfully. The check did not send a scoring request or verify
-runtime restoration. Use the [CatBoost-only rehearsal](../operations/local-development.md#rehearse-the-catboost-only-rollback)
-for the next Owner-run check.
+runtime restoration. The archive remains historical evidence for the
+CatBoost methodology.
 
 Retraining remains on hold. If a later run is approved, the
 [historical CatBoost readiness evidence](catboost-readiness.md) describes the
-831-feature contract and `0.10` threshold. The current training entry point
-uses chronological 70/15/15 Train, Validation, and Test splits and a seed of
-42. Confirm input and split identities, execution device, and performance
-tolerances before training. Record the source revision, input references,
-split boundaries, dependency environment, bundle identity, and output checksums.
+831-feature contract and `0.10` threshold. The fresh training entry point
+requires separate, approved chronological Train and Validation inputs with
+matching column types and independently recorded checksums. It verifies each
+checksum before decoding that split.
+It fits preprocessing on Train, uses Validation for best-iteration
+selection and reporting, and retains seed 42. It writes one canonical
+CatBoost candidate with a source, input, split, environment, and output
+checksum manifest. Held-out Test remains sealed and explicitly pending in
+the evaluation report. Confirm the input identities, execution device, and
+performance criteria before approving training.
 
-The canonical bundle writer assigns a distinct `catboost-...` model version. The directory validator checks the feature order in the serialized model and transformer against the feature list. The creation and validation test files passed 18 checks on Python 3.12 in the working tree based on `7c270e7`. They used purpose-built fixtures and stubs. They did not load project artifacts or train a project model.
+After a fresh candidate is generated, the Owner verifies the bundle and
+runs the [CatBoost-only rehearsal](../operations/local-development.md#rehearse-the-catboost-only-rollback).
+Structural validation and the rehearsal remain separate from held-out Test
+evaluation and release acceptance.
+
+The canonical bundle writer assigns a distinct `catboost-...` model version.
+The directory validator checks that the manifest, metadata, and report agree,
+along with output checksums and feature order in the serialized model and
+transformer. The Owner compares source and input identities with the approved
+run record. The earlier 18 passing checks on
+Python 3.12 in the working tree based on `7c270e7` predate the fresh-training
+rewrite. They used purpose-built fixtures and stubs, with no project artifacts
+or model training.
+
+The Owner then reported `49 passed in 1.68s` for the rewritten creation and
+validation test files in the WSL checkout, in the uncommitted
+`fix/issue-99-catboost-fresh-training` working tree based on `71873f3`. These
+checks used synthetic fixtures and stubs. They predate the fixes for the
+independent review findings. Repeat them on the exact release candidate.
