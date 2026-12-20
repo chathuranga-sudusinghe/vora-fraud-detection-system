@@ -112,7 +112,7 @@ jobs:
           docker build -t vora-fraud-detection-streaming:py312 -f deploy/docker/streaming.Dockerfile .
 
   gate:
-    name: CI gate
+    name: ci gate
     if: ${{ always() }}
     needs: build-test
     runs-on: ubuntu-latest
