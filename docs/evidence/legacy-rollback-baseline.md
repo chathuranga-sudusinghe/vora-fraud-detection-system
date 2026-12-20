@@ -1,15 +1,14 @@
 # v0.5.0 rollback baseline evidence
 
-[Issue #99](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/99) establishes a rollback baseline using the `v0.4.0` methodology. The historical tag points to `2b752dd4294f116f66b4cc845d1c0c6f599a1760`. Candidate verification is in progress. No retraining result, restoration, or release acceptance has been recorded.
+[Issue #99](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/99) establishes a rollback baseline using the `v0.4.0` methodology. The historical tag points to `2b752dd4294f116f66b4cc845d1c0c6f599a1760`. The Owner reported successful fresh training, directory validation, local CPU inference, and local backup verification. The final restore rehearsal and release acceptance remain pending.
 
 CatBoost is the single rollback model for `v0.5.0`, with
 `POST /predict/catboost` as its only scoring route. The rollback
-configuration uses `FDS_SCORING_MODE=catboost-only`. A fresh CatBoost
-candidate and its runtime rehearsal remain pending.
+configuration uses `FDS_SCORING_MODE=catboost-only`.
 
 ## Historical LightGBM feature contract
 
-The Owner reported `6 passed in 1.87s` for `tests/test_feature_contract_guards.py` on Python 3.12, in the `chore/issue-99-release-v0.5.0` working tree based on `7c270e7`. The test command used `PYTHONPATH="$PWD/src"`, disabled bytecode and pytest cache writes, and kept temporary output under the ignored repository `tmp/` directory. This result applies to the working-tree snapshot used for that run. Repeat the check on the exact release candidate.
+The Owner reported `6 passed in 1.87s` for `tests/test_feature_contract_guards.py` on Python 3.12, in the `chore/issue-99-release-v0.5.0` working tree based on `7c270e7`. The test command used `PYTHONPATH="$PWD/src"`, disabled bytecode and pytest cache writes, and kept temporary output under the ignored repository `tmp/` directory. This result applies to that historical working-tree snapshot. Both `test_feature_contract_guards.py` and `test_model_artifacts.py` require the legacy LightGBM files removed by PR #111. The full suite is unavailable on a fresh `v0.5.0` checkout without those historical inputs.
 
 - The existing LightGBM feature metadata, transformer, and booster agreed on the original 445 ordered feature names. The legacy transformer and its historical time-delta fallback remained compatible with the representative input.
 - The fresh transformer froze the five UID aggregates into its schema, excluded the two unsupported UID time deltas, and preserved ordered column names and dtypes on the synthetic serving input with an unseen UID. The Owner-run checks loaded existing artifacts and fit preprocessing on synthetic rows. They did not fit a LightGBM model or use project data for training.
@@ -36,8 +35,7 @@ deserialized successfully. The check did not send a scoring request or verify
 runtime restoration. The archive remains historical evidence for the
 CatBoost methodology.
 
-Retraining remains on hold. If a later run is approved, the
-[historical CatBoost readiness evidence](catboost-readiness.md) describes the
+The [historical CatBoost readiness evidence](catboost-readiness.md) describes the
 831-feature contract and `0.10` threshold. The fresh training entry point
 requires separate, approved chronological Train and Validation inputs with
 matching column types and independently recorded checksums. It verifies each
@@ -68,3 +66,37 @@ validation test files in the WSL checkout, in the uncommitted
 `fix/issue-99-catboost-fresh-training` working tree based on `71873f3`. These
 checks used synthetic fixtures and stubs. They predate the fixes for the
 independent review findings. Repeat them on the exact release candidate.
+
+## Fresh v0.5.0 candidate
+
+| Check | Owner-reported result |
+| --- | --- |
+| Split generation | Source `b2de601`. Chronological Train and Validation contained 413,378 and 88,581 rows, respectively. No Test partition was written. |
+| GPU training | Source `2041082`. The saved bundle is `catboost-v0.5.0-20261220T090609Z-f1302bc5`. Test evaluation remains pending. |
+| Bundle directory validation | Passed with 831 ordered features, threshold `0.10`, and six validated payload files. |
+| Local CPU inference | The Compose image build completed, the synthetic `POST /predict/catboost` request returned HTTP 200, and the container became healthy with the expected model version. This run preceded merge of the Compose configuration in `24b931c`. |
+| Restore from local backup | On the follow-up working tree based on `24b931c`, the Owner restored the backed-up bundle and verified all seven files against the recorded checksums. Directory validation reported 831 features and threshold `0.10`. A fresh Compose container returned HTTP 200 for the synthetic CPU prediction and became healthy. The local build reported image index digest `sha256:8bffd82393c2690f06acd2c661d6c48260fd1c149504ad51c4d0ae475b70af1`. |
+
+The directory validator established feature-order agreement within the bundle.
+Comparison with the historical 831-feature list remains unverified. The
+available record does not establish pre-run performance acceptance criteria.
+The existing transformer can encode an omitted identity field differently
+from an explicit null. The synthetic inference response establishes that the
+bundle loads and scores in the app. Score parity, the additional endpoint
+checks, and CPU inference on the final release checkout remain unverified.
+
+The release tag, application package version, and model ID are separately
+recorded. The reviewed checkout declares the package version as
+`1.0.0.dev0`. The Owner's release acceptance is pending.
+
+### Candidate bundle checksums
+
+The Owner supplied the [SHA-256 values](v0.5.0-catboost.sha256) for the seven
+files in the original bundle. Compare a backup or restored copy with this
+record before loading it.
+The Owner ran `.venv/bin/python -B -m fraud_detection.bundles.backup_catboost_bundle`
+on the `chore/issue-99-v050-rollback-evidence` working tree based on `24b931c`.
+The command reported successful SHA-256 verification of all seven files under
+`artifacts/models/rollback/catboost-v0.5.0-20261220T090609Z-f1302bc5/`.
+This Git-ignored copy shares the checkout's storage. An independent recovery
+copy has not been verified.

@@ -152,7 +152,9 @@ before retiring legacy mounts or bundles.
 
 ### Prepare a fresh CatBoost rollback candidate
 
-Retraining remains on hold. After separate Owner approval for a run, use
+The fresh GPU run is recorded in the
+[v0.5.0 rollback evidence](../evidence/legacy-rollback-baseline.md#fresh-v050-candidate).
+For a separately approved training run, use
 two approved files under `lakehouse/splits/` containing raw transaction fields,
 identity attributes joined within the approved data preparation, and the
 binary `isFraud` label. Retain `TransactionID` and `TransactionDT`.
@@ -179,9 +181,11 @@ files, applies the chronological
 70/15/15 split, and writes `train.parquet`, `validation.parquet`, and
 `split_record.json` to `lakehouse/splits/catboost/`. Rows that share a cutoff
 timestamp all move to the later split, so the boundaries can differ slightly
-from the `v0.4.0` split. The command reads only timestamps from the Test
-period's transaction rows and records the Test row count and first timestamp.
-It reads the whole identity file for the join. Review the split record before
+from the `v0.4.0` split. The command uses transaction timestamps to determine
+the cutoff and excludes Test rows from its outputs. The Parquet predicate does
+not guarantee that a batch crossing the cutoff is never decoded. The command
+records the Test row count and first timestamp and reads the whole identity
+file for the join. Review the split record before
 approving the training run.
 
 The training command reads the Train and Validation paths and SHA-256 values
@@ -260,38 +264,58 @@ checksum is calculated from the same open model file used for scoring.
 
 ## Rehearse the CatBoost-only rollback
 
-Set `FDS_SCORING_MODE=catboost-only` for the `v0.5.0` rollback. Compose
-passes this setting through and defaults to `dual` for local development.
-For a rehearsal without any LightGBM artifacts mounted, use a standalone
-container and mount only the verified CatBoost bundle.
+### Back up and verify the candidate
 
-After the Owner approves the local build and model-bearing check, verify the
-fresh candidate with the directory validator. Record the source revision and
-verify that it matches the revision in `manifest.json`. Mount the verified
-candidate directory read-only. Set `BUNDLE_DIR` to the absolute path of the
-validated `artifacts/models/catboost-v0.5.0-<run-id>/` directory. From the
-repository root:
+Run from the repository root. The command copies all seven files to a
+new directory under the ignored `artifacts/models/rollback/` path and checks
+the source and backup against the
+[Owner-recorded candidate checksums](../evidence/legacy-rollback-baseline.md#candidate-bundle-checksums),
+including the checksum of `manifest.json`. If a backup already exists, the
+command verifies that copy in place. This local copy shares the
+checkout's storage and does not provide independent recovery if that storage
+is lost.
 
 ```bash
-docker build -t vora-fds-rollback:local -f deploy/docker/api.Dockerfile .
-docker run --rm --publish 127.0.0.1:8000:8000 \
-  --env FDS_SCORING_MODE=catboost-only \
-  --env FDS_MODEL_ROOT=/app/artifacts/models \
-  --mount "type=bind,source=$BUNDLE_DIR,target=/app/artifacts/models/catboost,readonly" \
-  vora-fds-rollback:local
+.venv/bin/python -B -m fraud_detection.bundles.backup_catboost_bundle
 ```
 
-With the container running, check `GET /health`, then send the synthetic
-sample in the [CatBoost prediction contract](../interfaces/prediction-api.md#post-predictcatboost)
-to `POST /predict/catboost`. Confirm the response identifies CatBoost with
-831 features, a `0.10` threshold, and the model version recorded in the
-verified candidate metadata. Verify that the other scoring routes return
-`404` and that `GET /metrics/` remains available. Record the source revision,
-image identity, candidate manifest and checksums, mode, and observed score. No reference
-score or numerical tolerance has been approved for this rehearsal. A
-successful request establishes that the restored bundle can score. Report
-score parity separately if a reference score and tolerance are approved.
-The first scoring request checks CatBoost readiness because loading is lazy.
+### Restore and verify CPU inference
+
+From the repository root, stop the running rehearsal and preserve the
+original bundle in a sibling directory ending in `.original`. The commands
+check both bundle paths before stopping the app or moving files, and stop
+if the sibling destination already exists. They restore the backup to the
+original bundle path and check all seven restored files against the tracked
+checksums. The split files are needed only for reproducing training.
+
+```bash
+model=catboost-v0.5.0-20261220T090609Z-f1302bc5
+bundle="artifacts/models/$model"
+backup="artifacts/models/rollback/$model"
+
+test -n "${model:-}" && test -f "$bundle/manifest.json" && test -f "$backup/manifest.json" &&
+test ! -e "$bundle.original" && test ! -L "$bundle.original" &&
+docker compose -f compose.v050.yaml down &&
+mv -T -- "$bundle" "$bundle.original" &&
+mkdir -m 700 -- "$bundle" &&
+cp -a -- "$backup/." "$bundle/" &&
+(cd "$bundle" && sha256sum --strict -c ../../../docs/evidence/v0.5.0-catboost.sha256) &&
+.venv/bin/python -B -m fraud_detection.bundles.validate_catboost_bundle --artifact-dir "$bundle" &&
+FDS_V050_MODEL_VERSION="$model" docker compose -f compose.v050.yaml up --build --force-recreate --wait
+```
+
+Run these steps only after Owner approval for the model-bearing check and
+local image build. A failed checksum or validation check stops the command
+before it starts the app. The explicit model version pins the mount and the
+expected response. Compose starts a fresh container and mounts the restored
+bundle read-only in CatBoost-only mode. Its synthetic prediction healthcheck verifies the model ID, 831
+features, threshold `0.10`, and a valid fraud probability. Record the checked
+source revision, image identity, bundle manifest checksum, and observed
+response. For the full rehearsal, also verify that `GET /health` and
+`GET /metrics/` return `200` and the other scoring routes return `404`.
+Record score parity separately if a reference score and tolerance are
+approved. The rehearsal performs CPU inference without opening the held-out
+Test partition.
 
 ## Start the API
 
