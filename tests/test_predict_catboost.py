@@ -88,6 +88,18 @@ def test_fraud_predictor_catboost_rejects_wrong_metadata(tmp_path):
         predictor.predict(pd.DataFrame([{"TransactionAmt": 100.0}]))
 
 
+@pytest.mark.parametrize("source", ["threshold", "metadata"])
+def test_catboost_rejects_nonfinite_threshold(source):
+    predictor = CatBoostPredictor()
+    predictor.feature_columns = make_feature_columns()
+    predictor.metadata = make_metadata()
+    payload = {"threshold": 0.10}
+    (payload if source == "threshold" else predictor.metadata)["threshold"] = float("nan")
+
+    with pytest.raises(ValueError, match=f"{source}.*threshold must be 0.10"):
+        predictor._validate_loaded_artifacts(payload)
+
+
 def write_fake_legacy_catboost_artifacts(
     artifact_dir: Path,
     *,

@@ -1,3 +1,4 @@
+import json
 import warnings
 
 import pandas as pd
@@ -85,6 +86,39 @@ def test_unseen_categories_during_transform_become_unknown_token():
 
     assert output["card4"].iloc[0] == "__UNKNOWN__"
     assert output["P_emaildomain"].iloc[0] == "__UNKNOWN__"
+
+
+def test_json_whole_numbers_match_float_backed_training_categories():
+    transformer = CatBoostFeatureTransformer()
+    transformer.fit(make_training_frame())
+    prepared = make_training_frame().iloc[[0]].reset_index(drop=True)
+    payload = {
+        "TransactionID": 1, "TransactionDT": 3600, "TransactionAmt": 100.0,
+        "card1": 1111.0, "card2": 10, "card3": 150, "card4": "visa", "card5": 226,
+        "card6": "debit", "addr1": 100, "addr2": 87, "id_12": 1, "id_13": None,
+        "P_emaildomain": "gmail.com", "R_emaildomain": None, "ProductCD": "W",
+        "DeviceType": None, "DeviceInfo": None,
+    }
+    request = pd.DataFrame([json.loads(json.dumps(payload))])
+
+    expected = transformer.transform(prepared)
+    actual = transformer.transform(request)
+
+    pd.testing.assert_frame_equal(actual, expected, check_dtype=False)
+    assert actual["card2"].iloc[0] == "10.0"
+    assert actual["card3_addr2_interaction"].iloc[0] == "150.0__87.0"
+    request["card2"] = 11
+    assert transformer.transform(request)["card2"].iloc[0] == "__UNKNOWN__"
+
+
+def test_previously_serialized_transformers_keep_exact_category_matching():
+    transformer = CatBoostFeatureTransformer()
+    transformer.fit(make_training_frame())
+    del transformer.match_whole_number_categories_
+    request = make_training_frame().iloc[[0]].copy()
+    request["card2"] = 10
+
+    assert transformer.transform(request)["card2"].iloc[0] == "__UNKNOWN__"
 
 
 def test_safe_time_features_are_created():
