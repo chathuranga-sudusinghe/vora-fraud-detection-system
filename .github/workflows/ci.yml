@@ -80,18 +80,18 @@ jobs:
           echo "Documentation-only pull request detected."
           echo "Skipping dependency install, tests, and Docker build."
 
-      # Setup Python environment
-      - name: Setup Python
+      - name: Install uv
         if: steps.scope.outputs.run_heavy == 'true'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '3.12'
+          version: '0.13.0'
+          require-checksums: true
+          enable-cache: false
 
       # Install project dependencies
       - name: Install dependencies
         if: steps.scope.outputs.run_heavy == 'true'
         run: |
-          python -m pip install uv==0.13.0
           uv sync --locked --python 3.12
           uv pip check --python .venv/bin/python
           .venv/bin/python -I -B -c 'from importlib.util import find_spec; assert find_spec("fraud_detection.serving.main"); assert find_spec("fraud_detection.bundles.create_catboost_bundle"); assert find_spec("ml.training.feature_engineering_v2")'
