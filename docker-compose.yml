@@ -1,5 +1,6 @@
 ﻿services:
   kafka:
+    profiles: [integration]
     image: confluentinc/cp-kafka:7.6.1
     container_name: fraud-kafka
     hostname: kafka
@@ -25,6 +26,7 @@
       - kafka_data:/var/lib/kafka/data
 
   kafka-ui:
+    profiles: [integration]
     image: provectuslabs/kafka-ui:latest
     container_name: fraud-kafka-ui
     ports:
@@ -38,18 +40,19 @@
   api:
     build:
       context: .
-      dockerfile: api/Dockerfile
+      dockerfile: deploy/docker/api.Dockerfile
     container_name: fraud-api
-    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    command: uvicorn fraud_detection.serving.main:app --host 0.0.0.0 --port 8000
     ports:
       - "8000:8000"
     environment:
       PYTHONUNBUFFERED: "1"
+      FDS_MODEL_ROOT: "${FDS_MODEL_ROOT:-}"
+      FDS_SCORING_MODE: "${FDS_SCORING_MODE:-dual}"
     volumes:
       - ./model_artifacts:/app/model_artifacts:ro
-      - ./artifacts:/app/artifacts
-    depends_on:
-      - kafka
+      - ./artifacts/models:/app/artifacts/models:ro
+      - ./artifacts/metrics:/app/artifacts/metrics
 
   # Future Airflow services placeholder only.
   # Add airflow-postgres, airflow-webserver, and airflow-scheduler here

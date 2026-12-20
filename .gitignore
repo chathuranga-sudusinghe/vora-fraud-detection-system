@@ -4,6 +4,7 @@ __pycache__/
 *.pyo
 *.pyd
 *.so
+*.egg-info/
 
 # Virtual Environment
 venv/
@@ -24,10 +25,6 @@ lakehouse/processed/
 lakehouse/curated/
 lakehouse/splits/
 lakehouse/external/
-
-# keep transformation code
-!lakehouse/transformations/
-!lakehouse/transformations/**
 
 # Logs
 logs/
@@ -57,6 +54,7 @@ Thumbs.db
 .pytest_cache/
 # Runtime-generated API metrics
 artifacts/metrics/*.jsonl
+/artifacts/models/
 catboost_info/
 
 # Model v2 generated artifacts - stored as GitHub Release assets
@@ -64,3 +62,6 @@ model_artifacts/*_v2.json
 model_artifacts/*_v2.joblib
 model_artifacts/model_v2_evaluation_report.json
 model_artifacts/model_v2_catboost_artifacts.zip
+
+# Disposable project work
+/tmp/

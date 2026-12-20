@@ -1,5 +1,5 @@
 import numpy as np
-from ml.utils.threshold import find_optimal_threshold
+from fraud_detection.evaluation.threshold import find_optimal_threshold
 
 def test_threshold_function():
 

@@ -16,7 +16,7 @@ jobs:
 
       # Checkout repository code
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -30,16 +30,16 @@ jobs:
 
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "run_heavy=true" >> "$GITHUB_OUTPUT"
-            echo "reason=push to protected branch runs full CI" >> "$GITHUB_OUTPUT"
+            echo "reason=push to protected branch runs packaging checks" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           git fetch --no-tags --prune origin "${{ github.base_ref }}"
           changed_files="$(git diff --name-only "origin/${{ github.base_ref }}"...HEAD)"
 
-          if [ -z "$changed_files" ]; then
+          if [ -z "$changed_files" ] || [ ! -f README.md ]; then
             echo "run_heavy=true" >> "$GITHUB_OUTPUT"
-            echo "reason=no changed files detected; running full CI safely" >> "$GITHUB_OUTPUT"
+            echo "reason=change list is empty or the package README is missing" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -50,7 +50,7 @@ jobs:
 
           while IFS= read -r file; do
             case "$file" in
-              api/*|ml/*|tests/*|scripts/*|lakehouse/*|orchestration/*|terraform/*|docker-compose.yml|requirements*.txt|pytest.ini|.github/workflows/*)
+              src/*|deploy/*|configs/*|tests/*|lakehouse/*|orchestration/*|terraform/*|docker-compose.yml|pyproject.toml|uv.lock|requirements*.txt|pytest.ini|.dockerignore|.github/workflows/*)
                 run_heavy=true
                 ;;
               README.md|*.md|docs/*)
@@ -80,31 +80,49 @@ jobs:
           echo "Documentation-only pull request detected."
           echo "Skipping dependency install, tests, and Docker build."
 
-      # Setup Python environment
-      - name: Setup Python
+      - name: Install uv
         if: steps.scope.outputs.run_heavy == 'true'
-        uses: actions/setup-python@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '3.11'
+          version: '0.13.0'
+          require-checksums: true
+          enable-cache: false
 
       # Install project dependencies
       - name: Install dependencies
         if: steps.scope.outputs.run_heavy == 'true'
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          uv sync --locked --python 3.12
+          uv pip check --python .venv/bin/python
+          .venv/bin/python -I -B -c 'from importlib.util import find_spec; assert find_spec("fraud_detection.serving.main"); assert find_spec("fraud_detection.bundles.create_catboost_bundle"); assert find_spec("ml.training.feature_engineering_v2")'
 
-      # Run unit tests
-      - name: Run tests
+      - name: Run model-free checks
         if: steps.scope.outputs.run_heavy == 'true'
         run: |
-          export PYTHONPATH=$(pwd)
-          python -m pytest tests/
+          uv run --locked python -c 'from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer'
+          uv run --locked ruff check tests/test_api_contract.py
+          uv run --locked ruff format --check tests/test_api_contract.py
+          MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/fraud_detection/serving/main.py tests/test_api_contract.py
+          uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py tests/test_model_bundle_paths.py tests/test_predict_catboost.py tests/test_catboost_artifact_creation.py tests/test_catboost_artifact_validation.py
 
-      # Build Docker image
-      - name: Build docker
+      - name: Build API and streaming images
         if: steps.scope.outputs.run_heavy == 'true'
         run: |
-          docker build -t enterprise-ml-system -f api/Dockerfile .
+          docker build -t vora-fraud-detection-api:py312 -f deploy/docker/api.Dockerfile .
+          docker build -t vora-fraud-detection-streaming:py312 -f deploy/docker/streaming.Dockerfile .
 
+  gate:
+    name: ci gate
+    if: ${{ always() }}
+    needs: build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require successful build and tests
+        env:
+          BUILD_TEST_RESULT: ${{ needs.build-test.result }}
+        run: |
+          echo "build-test result: $BUILD_TEST_RESULT"
+          test "$BUILD_TEST_RESULT" = "success"
 

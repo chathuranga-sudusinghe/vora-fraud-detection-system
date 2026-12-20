@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ml.agents import FraudAgent
+from fraud_detection.agents import FraudAgent
 
 
 SCENARIO_PATH = Path(__file__).parent / "scenarios" / "fraud_agent_eval_cases.json"

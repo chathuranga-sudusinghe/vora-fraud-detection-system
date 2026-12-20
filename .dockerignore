@@ -1,6 +1,10 @@
 ﻿.venv
 venv
-__pycache__
+tmp
+**/*.egg-info
+.mypy_cache
+.ruff_cache
+**/__pycache__
 *.pyc
 .pytest_cache
 .git

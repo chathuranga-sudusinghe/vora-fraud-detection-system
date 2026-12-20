@@ -1,0 +1,58 @@
+name: vora-fds-v050
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: deploy/docker/api.Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      FDS_SCORING_MODE: catboost-only
+      FDS_MODEL_ROOT: /app/artifacts/models
+      FDS_EXPECTED_MODEL_VERSION: ${FDS_V050_MODEL_VERSION:-catboost-v0.5.0-20261220T090609Z-f1302bc5}
+    volumes:
+      - type: bind
+        source: ./artifacts/models/${FDS_V050_MODEL_VERSION:-catboost-v0.5.0-20261220T090609Z-f1302bc5}
+        target: /app/artifacts/models/catboost
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import json
+          import os
+          from urllib.request import Request, urlopen
+
+          payload = {"data": {
+              "TransactionDT": 86400, "TransactionAmt": 100.0,
+              "card1": 1234, "card2": 111, "card3": 150,
+              "card4": "visa", "addr1": 315,
+          }}
+          request = Request(
+              "http://127.0.0.1:8000/predict/catboost",
+              data=json.dumps(payload).encode(),
+              headers={"Content-Type": "application/json"},
+          )
+          with urlopen(request, timeout=15) as response:
+              result = json.load(response)
+          expected = {
+              "model_version": os.environ["FDS_EXPECTED_MODEL_VERSION"],
+              "model_family": "catboost",
+              "feature_count": 831,
+              "threshold": 0.1,
+          }
+          if any(result.get(key) != value for key, value in expected.items()):
+              raise SystemExit("Unexpected CatBoost bundle or feature contract")
+          if not 0 <= result["fraud_probability"] <= 1:
+              raise SystemExit("Invalid fraud probability")
+          print(json.dumps(result))
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 30s
+      start_interval: 3s

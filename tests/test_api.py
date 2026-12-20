@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
 import pandas as pd
 
-from api import main as api_main
-from api.main import app
+from fraud_detection.serving import main as api_main
+from fraud_detection.serving.main import app
 
 client = TestClient(app)
 
@@ -27,7 +27,7 @@ def test_predict_endpoint():
     assert "fraud_probability" in response.json()
 
 
-def test_predict_endpoint_response_contract_remains_v1_only():
+def test_predict_endpoint_response_contract_remains_legacy_lightgbm_only():
 
     sample_request = {
      "data": {
@@ -47,7 +47,7 @@ def test_predict_endpoint_response_contract_remains_v1_only():
     assert set(response.json()) == {"fraud_probability", "fraud_prediction"}
 
 
-def test_predict_endpoint_logs_v1_metadata_with_success_status(monkeypatch):
+def test_predict_endpoint_logs_legacy_lightgbm_metadata_with_success_status(monkeypatch):
     logged_events = []
     monkeypatch.setattr(api_main, "log_api_metric", logged_events.append)
 
@@ -76,7 +76,7 @@ def test_predict_endpoint_logs_v1_metadata_with_success_status(monkeypatch):
     assert "feature_count" not in logged_events[-1]
 
 
-def test_predict_endpoint_logs_v1_error_status(monkeypatch):
+def test_predict_endpoint_logs_legacy_lightgbm_error_status(monkeypatch):
     logged_events = []
     monkeypatch.setattr(api_main, "predictor", FailingPredictorV1())
     monkeypatch.setattr(api_main, "log_api_metric", logged_events.append)
@@ -93,10 +93,10 @@ def test_predict_endpoint_logs_v1_error_status(monkeypatch):
     }
 
 
-def test_predict_v2_endpoint_returns_model_v2_contract(monkeypatch):
-    monkeypatch.setattr(api_main, "predictor_v2", FakePredictorV2())
+def test_predict_catboost_endpoint_returns_catboost_contract(monkeypatch):
+    monkeypatch.setattr(api_main, "catboost_predictor", FakePredictorV2())
 
-    response = client.post("/predict/v2", json={"data": {"TransactionAmt": 100.0}})
+    response = client.post("/predict/catboost", json={"data": {"TransactionAmt": 100.0}})
 
     assert response.status_code == 200
     assert response.json() == {
@@ -109,16 +109,16 @@ def test_predict_v2_endpoint_returns_model_v2_contract(monkeypatch):
     }
 
 
-def test_predict_v2_endpoint_logs_v2_metadata_with_success_status(monkeypatch):
+def test_predict_catboost_endpoint_logs_catboost_metadata_with_success_status(monkeypatch):
     logged_events = []
-    monkeypatch.setattr(api_main, "predictor_v2", FakePredictorV2())
+    monkeypatch.setattr(api_main, "catboost_predictor", FakePredictorV2())
     monkeypatch.setattr(api_main, "log_api_metric", logged_events.append)
 
-    response = client.post("/predict/v2", json={"data": {"TransactionAmt": 100.0}})
+    response = client.post("/predict/catboost", json={"data": {"TransactionAmt": 100.0}})
 
     assert response.status_code == 200
     assert logged_events[-1] == {
-        "endpoint": "/predict/v2",
+        "endpoint": "/predict/catboost",
         "model_version": "v2",
         "model_family": "catboost",
         "status": "success",
@@ -129,26 +129,26 @@ def test_predict_v2_endpoint_logs_v2_metadata_with_success_status(monkeypatch):
     }
 
 
-def test_predict_v2_endpoint_returns_controlled_error(monkeypatch):
-    monkeypatch.setattr(api_main, "predictor_v2", FailingPredictorV2())
+def test_predict_catboost_endpoint_returns_controlled_error(monkeypatch):
+    monkeypatch.setattr(api_main, "catboost_predictor", FailingPredictorV2())
 
-    response = client.post("/predict/v2", json={"data": {"TransactionAmt": 100.0}})
+    response = client.post("/predict/catboost", json={"data": {"TransactionAmt": 100.0}})
 
     assert response.status_code == 500
-    assert response.json() == {"detail": "Model v2 prediction error"}
+    assert response.json() == {"detail": "CatBoost prediction error"}
 
 
-def test_predict_v2_endpoint_logs_error_status(monkeypatch):
+def test_predict_catboost_endpoint_logs_error_status(monkeypatch):
     logged_events = []
-    monkeypatch.setattr(api_main, "predictor_v2", FailingPredictorV2())
+    monkeypatch.setattr(api_main, "catboost_predictor", FailingPredictorV2())
     monkeypatch.setattr(api_main, "log_api_metric", logged_events.append)
 
-    response = client.post("/predict/v2", json={"data": {"TransactionAmt": 100.0}})
+    response = client.post("/predict/catboost", json={"data": {"TransactionAmt": 100.0}})
 
     assert response.status_code == 500
     assert logged_events[-1] == {
-        "endpoint": "/predict/v2",
-        "model_version": "v2",
+        "endpoint": "/predict/catboost",
+        "model_version": "unknown",
         "model_family": "catboost",
         "status": "error",
     }
