@@ -54,6 +54,7 @@ from fraud_detection.training.run_manifest import (
 )
 
 PROJECT_ROOT = workspace_root()
+DEFAULT_SPLIT_RECORD = LAKEHOUSE_SPLITS_DIR / "catboost" / "split_record.json"
 TEST_EVALUATION_STATUS = "pending"
 
 
@@ -290,23 +291,60 @@ def train_catboost_default_candidate(
     }
 
 
+def _default_split_inputs() -> dict[str, Path | str]:
+    path = resolve_pipeline_input(
+        PROJECT_ROOT, LAKEHOUSE_SPLITS_DIR, DEFAULT_SPLIT_RECORD
+    )
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(record, dict):
+        raise TypeError("Split record must be a JSON object.")
+
+    inputs: dict[str, Path | str] = {}
+    for role in ("train", "validation"):
+        split = record.get(role)
+        if not isinstance(split, dict):
+            raise TypeError(f"Split record must contain a {role} object.")
+        name, digest = split.get("path"), split.get("sha256")
+        if not isinstance(name, str) or not name or Path(name).is_absolute():
+            raise ValueError(f"Split record {role} path must be repository-relative.")
+        if not isinstance(digest, str):
+            raise TypeError(f"Split record {role} must include a SHA-256 string.")
+        inputs[f"{role}_path"] = Path(name)
+        inputs[f"{role}_sha256"] = _approved_sha256(digest)
+    return inputs
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Train a v0.5.0 CatBoost bundle and save it under artifacts/models/.",
+        epilog=f"By default, inputs and checksums come from {DEFAULT_SPLIT_RECORD}.",
     )
-    parser.add_argument("--train-path", type=Path, required=True)
-    parser.add_argument("--train-sha256", type=_approved_sha256, required=True)
-    parser.add_argument("--validation-path", type=Path, required=True)
-    parser.add_argument("--validation-sha256", type=_approved_sha256, required=True)
-    parser.add_argument("--device", choices=("CPU", "GPU"), required=True)
+    parser.add_argument("--train-path", type=Path)
+    parser.add_argument("--train-sha256", type=_approved_sha256)
+    parser.add_argument("--validation-path", type=Path)
+    parser.add_argument("--validation-sha256", type=_approved_sha256)
+    parser.add_argument(
+        "--device",
+        choices=("CPU", "GPU"),
+        default="GPU",
+        help="Training device (default: GPU).",
+    )
     args = parser.parse_args()
-    summary = create_catboost_bundle(
-        train_path=args.train_path,
-        train_sha256=args.train_sha256,
-        validation_path=args.validation_path,
-        validation_sha256=args.validation_sha256,
-        device=args.device,
-    )
+    inputs = {
+        key: value
+        for key, value in vars(args).items()
+        if key != "device" and value is not None
+    }
+    if not inputs:
+        try:
+            inputs = _default_split_inputs()
+        except (OSError, TypeError, ValueError, argparse.ArgumentTypeError) as error:
+            parser.error(f"Unable to use {DEFAULT_SPLIT_RECORD}: {error}")
+    elif len(inputs) != 4:
+        parser.error(
+            "Supply all four Train and Validation path and checksum options together."
+        )
+    summary = create_catboost_bundle(device=args.device, **inputs)
     print(json.dumps(summary, indent=2, sort_keys=True))
     return 0
 

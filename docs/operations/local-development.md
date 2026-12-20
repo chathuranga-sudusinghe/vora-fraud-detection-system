@@ -181,22 +181,19 @@ files, applies the chronological
 timestamp all move to the later split, so the boundaries can differ slightly
 from the `v0.4.0` split. The command reads only timestamps from the Test
 period's transaction rows and records the Test row count and first timestamp.
-It reads the whole identity file for the join. Review the record, then set
-`TRAIN_SHA256` and `VALIDATION_SHA256` from it.
+It reads the whole identity file for the join. Review the split record before
+approving the training run.
 
-The training command checks each digest before decoding that file. Use an editable
+The training command reads the Train and Validation paths and SHA-256 values
+from `lakehouse/splits/catboost/split_record.json` and checks each digest before
+decoding the corresponding file. Use an editable
 checkout from the Git repository root, with the `offline` dependency group
-installed for the Parquet inputs below. The example selects CPU,
-which is a change from the historical GPU run. Record the device for the
-actual approved run:
+installed for the Parquet inputs below. Training defaults to GPU, matching
+the historical training device. Use `--device CPU` for an approved CPU run
+and record the change. The app uses CPU for inference.
 
 ```bash
-uv run --no-sync python -B -m fraud_detection.bundles.create_catboost_bundle \
-  --train-path lakehouse/splits/catboost/train.parquet \
-  --train-sha256 "$TRAIN_SHA256" \
-  --validation-path lakehouse/splits/catboost/validation.parquet \
-  --validation-sha256 "$VALIDATION_SHA256" \
-  --device CPU
+uv run --no-sync python -B -m fraud_detection.bundles.create_catboost_bundle
 ```
 
 This command requires a clean source checkout. It fits preprocessing on

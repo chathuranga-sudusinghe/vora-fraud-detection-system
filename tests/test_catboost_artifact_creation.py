@@ -121,7 +121,12 @@ def test_split_is_hashed_and_decoded_from_the_same_open_file(
     assert digest == expected
 
 
-def test_cli_accepts_only_the_explicit_candidate_inputs(monkeypatch, candidate_paths):
+@pytest.mark.parametrize(
+    ("device_args", "expected_device"), [([], "GPU"), (["--device", "CPU"], "CPU")]
+)
+def test_cli_accepts_candidate_inputs_and_selects_device(
+    monkeypatch, candidate_paths, device_args, expected_device
+):
     train, validation, _ = candidate_paths
     monkeypatch.setattr(
         sys,
@@ -136,8 +141,7 @@ def test_cli_accepts_only_the_explicit_candidate_inputs(monkeypatch, candidate_p
             str(validation),
             "--validation-sha256",
             VALIDATION_SHA256,
-            "--device",
-            "CPU",
+            *device_args,
         ],
     )
     received = []
@@ -148,7 +152,52 @@ def test_cli_accepts_only_the_explicit_candidate_inputs(monkeypatch, candidate_p
     )
 
     assert artifact_script.main() == 0
-    assert received == [_candidate_args(candidate_paths)]
+    assert received == [{**_candidate_args(candidate_paths), "device": expected_device}]
+
+
+@pytest.mark.parametrize("digest", [TRAIN_SHA256, "invalid"])
+def test_cli_reads_default_split_record(monkeypatch, candidate_paths, tmp_path, digest):
+    train, validation, _ = candidate_paths
+    record = train.parent / "split_record.json"
+    record.write_text(
+        json.dumps(
+            {
+                "train": {
+                    "path": train.relative_to(tmp_path).as_posix(),
+                    "sha256": digest,
+                },
+                "validation": {
+                    "path": validation.relative_to(tmp_path).as_posix(),
+                    "sha256": VALIDATION_SHA256,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(sys, "argv", ["create_catboost_bundle.py"])
+    received = []
+    monkeypatch.setattr(
+        artifact_script,
+        "create_catboost_bundle",
+        lambda **kwargs: received.append(kwargs) or {},
+    )
+
+    if digest != TRAIN_SHA256:
+        with pytest.raises(SystemExit, match="2"):
+            artifact_script.main()
+        assert received == []
+        return
+
+    assert artifact_script.main() == 0
+    assert received == [
+        {
+            "train_path": train.relative_to(tmp_path),
+            "train_sha256": TRAIN_SHA256,
+            "validation_path": validation.relative_to(tmp_path),
+            "validation_sha256": VALIDATION_SHA256,
+            "device": "GPU",
+        }
+    ]
 
 
 @pytest.mark.parametrize(
