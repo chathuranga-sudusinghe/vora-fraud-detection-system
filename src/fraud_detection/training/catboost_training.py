@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from os import fstat
 from pathlib import Path
 from typing import Any
 
@@ -18,12 +19,15 @@ from sklearn.metrics import (
 )
 
 from fraud_detection.evaluation.threshold import find_optimal_threshold
-from fraud_detection.evaluation.threshold_evaluation import evaluate_candidate_thresholds
+from fraud_detection.evaluation.threshold_evaluation import (
+    evaluate_candidate_thresholds,
+)
 from fraud_detection.evaluation.threshold_selection import (
     select_candidate_operating_threshold,
 )
 from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
 from fraud_detection.paths import workspace_root
+from fraud_detection.training.run_manifest import file_sha256
 from fraud_detection.training.train_lightgbm_candidate import fit_lightgbm_candidate
 
 PROJECT_ROOT = workspace_root()
@@ -62,6 +66,42 @@ DEFAULT_VAL_RATIO = 0.15
 DEFAULT_TEST_RATIO = 0.15
 TRANSACTION_ID_COLUMN = "TransactionID"
 
+# Raw inputs of the historical 831-feature CatBoost contract. Inputs outside
+# the text group are numeric, including the remaining card, address and id fields.
+_TEXT_RAW_COLUMNS = {
+    "ProductCD",
+    "card4",
+    "card6",
+    "P_emaildomain",
+    "R_emaildomain",
+    *(f"M{index}" for index in range(1, 10)),
+    *(
+        f"id_{index}"
+        for index in (12, 15, 16, 23, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38)
+    ),
+    "DeviceType",
+    "DeviceInfo",
+}
+CATBOOST_RAW_INPUT_COLUMNS = [
+    TIME_COLUMN,
+    "TransactionAmt",
+    "ProductCD",
+    *(f"card{index}" for index in range(1, 7)),
+    "addr1",
+    "addr2",
+    "dist1",
+    "dist2",
+    "P_emaildomain",
+    "R_emaildomain",
+    *(f"C{index}" for index in range(1, 15)),
+    *(f"D{index}" for index in range(1, 16)),
+    *(f"M{index}" for index in range(1, 10)),
+    *(f"V{index}" for index in range(1, 340)),
+    *(f"id_{index:02d}" for index in range(1, 39)),
+    "DeviceType",
+    "DeviceInfo",
+]
+
 
 def load_full_dataset(dataset_path: str | Path) -> pd.DataFrame:
     """Load a full training dataset from a supplied CSV or Parquet path."""
@@ -80,6 +120,103 @@ def load_full_dataset(dataset_path: str | Path) -> pd.DataFrame:
             f"Unsupported dataset file type for training data: {suffix}. "
             "Expected .parquet or .csv."
         )
+
+
+def load_catboost_candidate_split(path: Path, expected_sha256: str) -> tuple[pd.DataFrame, str]:
+    """Read an approved split and hash the same open file."""
+    suffix = path.suffix.lower()
+    if suffix not in {".csv", ".parquet"}:
+        raise ValueError(f"CatBoost split must be a CSV or Parquet file: {path.name}")
+    with path.open("rb") as source:
+        before = fstat(source.fileno())
+        digest = file_sha256(source)
+        if digest != expected_sha256:
+            raise ValueError(f"CatBoost split does not match the approved SHA-256: {path.name}.")
+        source.seek(0)
+        if suffix == ".parquet":
+            frame = pd.read_parquet(source, engine="pyarrow")
+        else:
+            frame = pd.read_csv(source)
+        after = fstat(source.fileno())
+    if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+        raise ValueError(f"CatBoost split changed while reading {path.name}.")
+    return frame, digest
+
+
+def validate_catboost_candidate_splits(train: pd.DataFrame, validation: pd.DataFrame) -> None:
+    """Check the approved Train and Validation inputs without reading Test."""
+    for name, frame in (("Train", train), ("Validation", validation)):
+        validate_time_split_required_columns(frame)
+        if frame.empty or not frame.columns.is_unique:
+            raise ValueError(f"{name} must contain rows and unique column names.")
+        if TRANSACTION_ID_COLUMN not in frame:
+            raise ValueError(f"{name} requires {TRANSACTION_ID_COLUMN}.")
+        _validate_raw_input_schema(name, frame)
+        ids = frame[TRANSACTION_ID_COLUMN]
+        if ids.isna().any() or not ids.is_unique:
+            raise ValueError(f"{name} requires nonmissing, unique transaction IDs.")
+        times = frame[TIME_COLUMN]
+        if not pd.api.types.is_numeric_dtype(times) or not np.isfinite(
+            times.to_numpy(dtype=float, na_value=np.nan)
+        ).all():
+            raise ValueError(f"{name} requires finite numeric {TIME_COLUMN} values.")
+        labels = frame[TARGET_COLUMN]
+        if labels.isna().any() or set(labels.unique()) != {0, 1}:
+            raise ValueError(f"{name} requires both binary labels in {TARGET_COLUMN}.")
+
+    mismatched = [
+        name for name in train.columns if train[name].dtype != validation[name].dtype
+    ]
+    if mismatched:
+        raise ValueError(f"Train and Validation input dtypes differ: {mismatched}.")
+    if train[TRANSACTION_ID_COLUMN].isin(validation[TRANSACTION_ID_COLUMN]).any():
+        raise ValueError("Train and Validation must have disjoint transaction IDs.")
+    if train[TIME_COLUMN].max() >= validation[TIME_COLUMN].min():
+        raise ValueError("All Train timestamps must precede Validation timestamps.")
+
+
+def _validate_raw_input_schema(name: str, frame: pd.DataFrame) -> None:
+    """Require the historical raw inputs, in order, with their numeric or text role."""
+    columns = [
+        column
+        for column in frame.columns
+        if column not in (TRANSACTION_ID_COLUMN, TARGET_COLUMN)
+    ]
+    unexpected = sorted(set(columns) - set(CATBOOST_RAW_INPUT_COLUMNS))
+    missing = [column for column in CATBOOST_RAW_INPUT_COLUMNS if column not in columns]
+    if unexpected or missing:
+        raise ValueError(
+            f"{name} does not match the approved raw input schema; "
+            f"unexpected: {unexpected[:10]}, missing: {missing[:10]}."
+        )
+    if columns != CATBOOST_RAW_INPUT_COLUMNS:
+        raise ValueError(f"{name} raw inputs are not in the approved order.")
+    wrong_type = [
+        column
+        for column in columns
+        if not _has_supported_dtype(
+            frame[column].dtype, text=column in _TEXT_RAW_COLUMNS
+        )
+    ]
+    if wrong_type:
+        raise ValueError(f"{name} raw inputs have unexpected dtypes: {wrong_type[:10]}.")
+
+
+def _has_supported_dtype(dtype: Any, *, text: bool) -> bool:
+    """Accept the plain dtypes that preprocessing can fill and convert to text."""
+    if text:
+        return dtype == object or isinstance(dtype, pd.StringDtype)
+    return isinstance(dtype, np.dtype) and dtype.kind in "iuf"
+
+
+def publish_directory(staging: Path, directory: Path) -> None:
+    """Rename a complete staging directory without replacing an existing one."""
+    directory.mkdir()
+    try:
+        staging.rename(directory)
+    except OSError:
+        directory.rmdir()
+        raise
 
 
 def load_transaction_identity_dataset(

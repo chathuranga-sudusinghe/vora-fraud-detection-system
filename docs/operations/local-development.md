@@ -150,19 +150,83 @@ retains its existing selection rule, using `artifacts/models/catboost/` when
 that directory exists and `model_artifacts/` otherwise. Verify compatibility
 before retiring legacy mounts or bundles.
 
-For an Owner-run reproduction, use `python -m fraud_detection.bundles.create_catboost_bundle --device GPU --confirm-test-evaluation --write-artifacts --output-dir <run-directory>/bundle`
-after approving the held-out Test evaluation and the device. Use `--device CPU`
-only for an explicitly selected CPU run. The command stops if the selected
-device fails. Use a fresh run directory under `tmp/`.
-The new bundle has purpose-based
-filenames and serializes the transformer from `fraud_detection.features.catboost_features`.
-Place only an accepted serving bundle in `artifacts/models/catboost/`.
-New bundles written with the canonical filenames use a distinct `catboost-...`
-model version. After training, the Owner can verify the resulting directory
-with `python -m fraud_detection.bundles.validate_catboost_bundle --artifact-dir <run-directory>/bundle`.
-This check loads the model and transformer and compares their feature order
-with the bundle metadata. The earlier ZIP validation command remains available
-for historical bundles.
+### Prepare a fresh CatBoost rollback candidate
+
+Retraining remains on hold. After separate Owner approval for a run, use
+two approved files under `lakehouse/splits/` containing raw transaction fields,
+identity attributes joined within the approved data preparation, and the
+binary `isFraud` label. Retain `TransactionID` and `TransactionDT`.
+Both files must contain the 432 historical raw input columns in their original
+order, as listed in `CATBOOST_RAW_INPUT_COLUMNS`. The trainer rejects missing,
+unexpected, or reordered columns and unsupported or unexpected column types.
+Numeric card, address, and identity fields must be stored as numbers.
+Use the same column types in both files. The `v0.4.0` reference split was
+chronological 70/15/15 Train, Validation, and Test. Record any deviation in
+boundaries or population in the approved split record. The splits must have disjoint
+transaction IDs, with all Train timestamps strictly preceding Validation.
+The trainer checks the Train/Validation boundary only. Keep Test in its
+protected location.
+
+Create both files from `lakehouse/raw/` with the split command, which also
+requires a clean source checkout and the `offline` dependency group:
+
+```bash
+uv run --no-sync python -B -m fraud_detection.data.create_catboost_splits
+```
+
+It reads both inputs from `lakehouse/raw/`, joins the transaction and identity
+files, applies the chronological
+70/15/15 split, and writes `train.parquet`, `validation.parquet`, and
+`split_record.json` to `lakehouse/splits/catboost/`. Rows that share a cutoff
+timestamp all move to the later split, so the boundaries can differ slightly
+from the `v0.4.0` split. The command reads only timestamps from the Test
+period's transaction rows and records the Test row count and first timestamp.
+It reads the whole identity file for the join. Review the record, then set
+`TRAIN_SHA256` and `VALIDATION_SHA256` from it.
+
+The training command checks each digest before decoding that file. Use an editable
+checkout from the Git repository root, with the `offline` dependency group
+installed for the Parquet inputs below. The example selects CPU,
+which is a change from the historical GPU run. Record the device for the
+actual approved run:
+
+```bash
+uv run --no-sync python -B -m fraud_detection.bundles.create_catboost_bundle \
+  --train-path lakehouse/splits/catboost/train.parquet \
+  --train-sha256 "$TRAIN_SHA256" \
+  --validation-path lakehouse/splits/catboost/validation.parquet \
+  --validation-sha256 "$VALIDATION_SHA256" \
+  --device CPU
+```
+
+This command requires a clean source checkout. It fits preprocessing on
+Train, uses Validation for CatBoost's best iteration and reported metrics,
+and keeps the threshold at `0.10`. The trainer checks the 831-feature count
+and the order shared by its transformer, model, and feature file. Compare the
+ordered feature names with the approved historical rollback list separately.
+Fresh transformers match whole-number card, address, and identity values to the
+Train spelling, so an API value of `111` matches `111.0`. Previously serialized
+transformers keep exact matching. The selected
+device must work for the run to complete. The command writes the six canonical
+bundle files, including
+`model.joblib` and `feature_transformer.joblib`, plus `manifest.json`. The
+manifest records the source commit, input SHA-256s, chronological boundaries,
+dependency versions, model ID, and output SHA-256s. The command stages the files
+under `artifacts/models/` and publishes them as
+`catboost-v0.5.0-<run-id>/` after the manifest is complete. Use the
+`manifest_path` from the command output to locate the bundle.
+
+The evaluation report records Test as pending. The Owner can verify the
+candidate's internal consistency, checksums, load compatibility, and serialized
+feature order with
+`python -m fraud_detection.bundles.validate_catboost_bundle --artifact-dir "$BUNDLE_DIR"`,
+where `BUNDLE_DIR` is the directory containing that manifest.
+Separately compare the manifest's source revision and input SHA-256s with the
+approved run record.
+Candidate validation and rollback scoring do not complete Test evaluation
+or grant release acceptance. Record any separately approved Test evaluation as
+separate evidence tied to the candidate and its manifest checksums. Historical
+archives remain supported by the archive validator.
 
 ### LightGBM feature-contract reconciliation
 
@@ -204,26 +268,19 @@ passes this setting through and defaults to `dual` for local development.
 For a rehearsal without any LightGBM artifacts mounted, use a standalone
 container and mount only the verified CatBoost bundle.
 
-After the Owner approves the local build and model-bearing check, record the
-source revision and verify the archive against the published release digest.
-Run from the repository root:
-
-```bash
-git rev-parse HEAD
-sha256sum --check <<'SHA256'
-416d632ea257c939347428ba47fcdeab2df1f00fde3ede0e742471093f86e0b2  model_artifacts/model_v2_catboost_artifacts.zip
-SHA256
-```
-
-After the checksum passes, stage the six files from that archive under
-`tmp/catboost-rollback/bundle/`. Keep the archive filenames and omit
-LightGBM files. From the repository root:
+After the Owner approves the local build and model-bearing check, verify the
+fresh candidate with the directory validator. Record the source revision and
+verify that it matches the revision in `manifest.json`. Mount the verified
+candidate directory read-only. Set `BUNDLE_DIR` to the absolute path of the
+validated `artifacts/models/catboost-v0.5.0-<run-id>/` directory. From the
+repository root:
 
 ```bash
 docker build -t vora-fds-rollback:local -f deploy/docker/api.Dockerfile .
 docker run --rm --publish 127.0.0.1:8000:8000 \
   --env FDS_SCORING_MODE=catboost-only \
-  --mount "type=bind,source=$PWD/tmp/catboost-rollback/bundle,target=/app/model_artifacts,readonly" \
+  --env FDS_MODEL_ROOT=/app/artifacts/models \
+  --mount "type=bind,source=$BUNDLE_DIR,target=/app/artifacts/models/catboost,readonly" \
   vora-fds-rollback:local
 ```
 
@@ -231,9 +288,9 @@ With the container running, check `GET /health`, then send the synthetic
 sample in the [CatBoost prediction contract](../interfaces/prediction-api.md#post-predictcatboost)
 to `POST /predict/catboost`. Confirm the response identifies CatBoost with
 831 features, a `0.10` threshold, and the model version recorded in the
-verified archive metadata. Verify that the other scoring routes return
+verified candidate metadata. Verify that the other scoring routes return
 `404` and that `GET /metrics/` remains available. Record the source revision,
-image identity, archive checksum, mode, and observed score. No reference
+image identity, candidate manifest and checksums, mode, and observed score. No reference
 score or numerical tolerance has been approved for this rehearsal. A
 successful request establishes that the restored bundle can score. Report
 score parity separately if a reference score and tolerance are approved.

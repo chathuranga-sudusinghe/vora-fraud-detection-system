@@ -1,13 +1,17 @@
 import json
 import zipfile
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 
 import joblib
 import pytest
 
-from fraud_detection.serving.model_bundles import CATBOOST_BUNDLE_FILES, LEGACY_CATBOOST_BUNDLE_FILES
 from fraud_detection.bundles import validate_catboost_bundle as validation_script
+from fraud_detection.serving.model_bundles import (
+    CATBOOST_BUNDLE_FILES,
+    LEGACY_CATBOOST_BUNDLE_FILES,
+)
 
 
 def test_validator_accepts_current_bundle_names(monkeypatch, tmp_path):
@@ -34,10 +38,21 @@ def test_validator_accepts_current_bundle_names(monkeypatch, tmp_path):
 def test_validator_checks_feature_order_in_a_new_bundle_directory(monkeypatch, tmp_path):
     payloads = make_valid_json_payloads()
     version = "catboost-20261216T140000Z-0123abcd"
-    payloads["metadata_v2.json"] = {**make_valid_metadata(), "model_version": version}
+    report = {**payloads["model_v2_evaluation_report.json"], "validation_metrics": make_metrics()}
+    payloads["model_v2_evaluation_report.json"] = report
+    payloads["metadata_v2.json"] = {
+        **make_valid_metadata(),
+        **report,
+        "model_version": version,
+        "execution_device": "CPU",
+    }
     for key, name in CATBOOST_BUNDLE_FILES.items():
         content = payloads.get(LEGACY_CATBOOST_BUNDLE_FILES[key], "stub")
         (tmp_path / name).write_text(json.dumps(content), encoding="utf-8")
+    with pytest.raises(ValueError, match="requires a regular manifest"):
+        validation_script.validate_catboost_bundle_directory(tmp_path)
+    manifest = make_candidate_manifest(tmp_path, version, report)
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     columns = payloads["feature_columns_v2.json"]
     model = SimpleNamespace(feature_names_=columns)
@@ -51,6 +66,157 @@ def test_validator_checks_feature_order_in_a_new_bundle_directory(monkeypatch, t
     model.feature_names_ = list(reversed(columns))
     with pytest.raises(ValueError, match="model feature order"):
         validation_script.validate_catboost_bundle_directory(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "valid", "missing_manifest", "changed_model", "test_metrics", "status_mismatch",
+        "missing_inputs", "bad_split_sha256", "bad_commit", "bad_release_target",
+        "missing_dependency", "missing_device", "invalid_boundary",
+        "missing_run_id", "bad_created_utc", "device_mismatch", "manifest_metrics",
+        "metadata_metrics", "empty_metrics", "metrics_threshold", "text_metric",
+        "bad_confusion_matrix",
+    ],
+)
+def test_pending_candidate_validation_checks_manifest_before_loading(
+    case, monkeypatch, tmp_path
+):
+    payloads = make_valid_json_payloads()
+    version = "catboost-20261216T140000Z-0123abcd"
+    payloads["metadata_v2.json"] = {
+        **make_valid_metadata(),
+        "model_version": version,
+        "validation_metrics": {} if case == "metadata_metrics" else make_metrics(),
+        "test_evaluation_status": "pending",
+        "execution_device": "GPU" if case == "device_mismatch" else "CPU",
+    }
+    report = {"validation_metrics": make_metrics(), "test_evaluation_status": "pending"}
+    bad_metrics = {
+        "empty_metrics": {},
+        "metrics_threshold": {**make_metrics(), "threshold": 0.20},
+        "text_metric": {**make_metrics(), "pr_auc": "0.5"},
+        "bad_confusion_matrix": {**make_metrics(), "confusion_matrix": {"tn": 1}},
+    }
+    if case in bad_metrics:
+        report["validation_metrics"] = bad_metrics[case]
+        payloads["metadata_v2.json"]["validation_metrics"] = bad_metrics[case]
+    if case == "test_metrics":
+        report["test_metrics"] = {"recall": 0.99}
+    if case == "status_mismatch":
+        report = {"validation_metrics": {"recall": 0.90}, "test_metrics": {"recall": 0.99}}
+    payloads["model_v2_evaluation_report.json"] = report
+    for key, name in CATBOOST_BUNDLE_FILES.items():
+        content = payloads.get(LEGACY_CATBOOST_BUNDLE_FILES[key], "stub")
+        (tmp_path / name).write_text(json.dumps(content), encoding="utf-8")
+
+    if case != "missing_manifest":
+        manifest = make_candidate_manifest(tmp_path, version, dict(report))
+        inputs = manifest["inputs"]
+        if case == "missing_inputs":
+            inputs.pop("validation")
+        if case == "bad_split_sha256":
+            inputs["train"]["sha256"] = "not-a-hash"
+        if case == "bad_commit":
+            manifest["git_sha"] = "branch-name"
+        if case == "bad_release_target":
+            inputs["release_target"] = "v1.0.0"
+        if case == "missing_dependency":
+            inputs["dependency_versions"].pop("pyarrow")
+        if case == "missing_device":
+            inputs.pop("execution_device")
+        if case == "missing_run_id":
+            manifest.pop("run_id")
+        if case == "bad_created_utc":
+            manifest["created_utc"] = "2026-12-16T14:00:00"
+        if case == "manifest_metrics":
+            manifest["metrics"]["validation_metrics"] = {"recall": 0.10}
+        if case == "invalid_boundary":
+            inputs["validation"]["first_transaction_dt"] = 1
+        (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    if case == "changed_model":
+        (tmp_path / "model.joblib").write_bytes(b"changed stub")
+
+    loaded = []
+
+    def load_stub(path):
+        loaded.append(path.name)
+        return SimpleNamespace(feature_names_=payloads["feature_columns_v2.json"])
+
+    monkeypatch.setattr(validation_script, "_load_joblib_path", load_stub)
+    if case == "valid":
+        result = validation_script.validate_catboost_bundle_directory(tmp_path)
+        assert result["model_version"] == version
+        assert result["test_evaluation_status"] == "pending"
+        assert loaded == ["feature_transformer.joblib", "model.joblib"]
+    else:
+        messages = {
+            "missing_manifest": "requires a regular manifest",
+            "changed_model": "checksum does not match model.joblib",
+            "test_metrics": "cannot contain test_metrics",
+            "status_mismatch": "must agree on Test evaluation status",
+            "missing_inputs": "Validation split record",
+            "bad_split_sha256": "valid Train SHA-256",
+            "bad_commit": "does not match the bundle metadata",
+            "bad_release_target": "v0.5.0 release target",
+            "missing_dependency": "missing required dependency versions",
+            "missing_device": "identify the execution device",
+            "invalid_boundary": "Train timestamps before Validation",
+            "missing_run_id": "does not match the bundle metadata",
+            "bad_created_utc": "does not match the bundle metadata",
+            "device_mismatch": "must agree on the device",
+            "manifest_metrics": "report metrics must agree",
+            "metadata_metrics": "report metrics must agree",
+            "empty_metrics": "require roc_auc",
+            "metrics_threshold": "must contain threshold 0.10",
+            "text_metric": "require pr_auc",
+            "bad_confusion_matrix": "require a confusion matrix",
+        }
+        error_type = TypeError if case == "missing_inputs" else ValueError
+        with pytest.raises(error_type, match=messages[case]):
+            validation_script.validate_catboost_bundle_directory(tmp_path)
+        assert loaded == []
+
+
+def make_metrics():
+    return {
+        "roc_auc": 0.9, "pr_auc": 0.5, "precision": 0.4, "recall": 0.9,
+        "f1_score": 0.55, "alert_rate": 0.1, "threshold": 0.1,
+        "confusion_matrix": {"tn": 1, "fp": 0, "fn": 0, "tp": 1},
+    }
+
+
+def make_candidate_manifest(directory, version, metrics):
+    return {
+        "run_id": version,
+        "created_utc": "2026-12-16T14:00:00+00:00",
+        "stage": "catboost_candidate_training",
+        "git_sha": "a" * 40,
+        "metrics": metrics,
+        "inputs": {
+            "release_target": "v0.5.0",
+            "execution_device": "CPU",
+            "train": {
+                "path": "train.parquet", "sha256": "1" * 64, "rows": 2,
+                "first_transaction_dt": 10, "last_transaction_dt": 20,
+            },
+            "validation": {
+                "path": "validation.parquet", "sha256": "2" * 64, "rows": 2,
+                "first_transaction_dt": 30, "last_transaction_dt": 40,
+            },
+            "dependency_versions": {
+                name: "stub"
+                for name in ("python", "catboost", "joblib", "numpy", "pandas", "scikit-learn", "pyarrow")
+            },
+        },
+        "outputs": {
+            "model_version": version,
+            "bundle_sha256": {
+                name: sha256((directory / name).read_bytes()).hexdigest()
+                for name in CATBOOST_BUNDLE_FILES.values()
+            },
+        },
+    }
 
 
 def test_catboost_catboost_artifact_validation_succeeds(tmp_path):
@@ -113,6 +279,15 @@ def test_catboost_catboost_artifact_validation_rejects_wrong_metadata(tmp_path):
     )
 
     with pytest.raises(ValueError, match="model_family"):
+        validation_script.validate_catboost_bundle(artifact_zip)
+
+
+@pytest.mark.parametrize("name", ["threshold_v2.json", "metadata_v2.json"])
+def test_validator_rejects_nonfinite_threshold(tmp_path, name):
+    payload = {**make_valid_json_payloads()[name], "threshold": float("nan")}
+    artifact_zip = make_fake_artifact_zip(tmp_path, overrides={name: payload})
+
+    with pytest.raises(ValueError, match="threshold"):
         validation_script.validate_catboost_bundle(artifact_zip)
 
 

@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 CATBOOST_BUNDLE_DIR = Path("artifacts/models/catboost")
+CATBOOST_RELEASE_TARGET = "v0.5.0"
 LEGACY_MODEL_DIR = Path("model_artifacts")
 LEGACY_LIGHTGBM_MODEL_VERSION = "v1"
 LEGACY_CATBOOST_MODEL_VERSION = "v2"
@@ -49,7 +50,11 @@ def lightgbm_bundle_paths(project_root: Path = Path(".")) -> dict[str, Path]:
 def is_catboost_model_version(value: object) -> bool:
     return isinstance(value, str) and (
         value == LEGACY_CATBOOST_MODEL_VERSION
-        or re.fullmatch(r"catboost-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", value) is not None
+        or re.fullmatch(
+            rf"catboost-(?:{re.escape(CATBOOST_RELEASE_TARGET)}-)?"
+            r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}",
+            value,
+        ) is not None
     )
 
 

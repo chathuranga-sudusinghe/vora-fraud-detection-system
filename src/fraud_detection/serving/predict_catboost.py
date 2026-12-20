@@ -1,4 +1,5 @@
 import json
+import math
 import pathlib
 import sys
 from pathlib import Path
@@ -132,9 +133,16 @@ class CatBoostPredictor:
         if not isinstance(threshold, (int, float)):
             raise ValueError("CatBoost threshold file threshold must be numeric")
         self.threshold = float(threshold)
-        if abs(self.threshold - EXPECTED_THRESHOLD) > 1e-12:
+        if (
+            not math.isfinite(self.threshold)
+            or abs(self.threshold - EXPECTED_THRESHOLD) > 1e-12
+        ):
             raise ValueError("CatBoost threshold file threshold must be 0.10")
-        if abs(float(self.metadata.get("threshold")) - EXPECTED_THRESHOLD) > 1e-12:
+        metadata_threshold = float(self.metadata.get("threshold"))
+        if (
+            not math.isfinite(metadata_threshold)
+            or abs(metadata_threshold - EXPECTED_THRESHOLD) > 1e-12
+        ):
             raise ValueError("CatBoost metadata threshold must be 0.10")
 
 

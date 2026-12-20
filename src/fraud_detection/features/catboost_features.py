@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -131,6 +132,8 @@ class CatBoostFeatureTransformer:
         """Fit preprocessing state on training data only."""
 
         self._validate_required_columns(X)
+        # Transformers serialized before this setting keep their exact-match behavior.
+        self.match_whole_number_categories_ = True
         X_work = X.copy()
 
         self.input_feature_columns_ = [
@@ -272,6 +275,10 @@ class CatBoostFeatureTransformer:
 
             if not fitting:
                 known_values = self.category_maps_.get(col, set())
+                if getattr(
+                    self, "match_whole_number_categories_", False
+                ) and self._is_identifier_like_column(col):
+                    values = self._match_whole_numbers(values, known_values)
                 values = values.where(values.isin(known_values), self.unknown_category_value)
 
             add_or_replace_column(col, values)
@@ -345,6 +352,17 @@ class CatBoostFeatureTransformer:
             or col.startswith("addr")
             or col.startswith("id_")
         )
+
+    @staticmethod
+    def _match_whole_numbers(values: pd.Series, known_values: set[Any]) -> pd.Series:
+        """Map an unseen "111" or "111.0" to the equivalent spelling seen in Train."""
+        aliases = {}
+        for value in values[~values.isin(known_values)].unique():
+            if re.fullmatch(r"-?[0-9]+(?:\.0)?", value):
+                alias = value[:-2] if value.endswith(".0") else f"{value}.0"
+                if alias in known_values:
+                    aliases[value] = alias
+        return values.map(lambda value: aliases.get(value, value)) if aliases else values
 
     def _is_categorical_feature(self, col: str, series: pd.Series) -> bool:
         if self._is_identifier_like_column(col):
