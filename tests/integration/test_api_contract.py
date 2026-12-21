@@ -10,6 +10,8 @@ import prometheus_client
 import pytest
 from fastapi.testclient import TestClient
 
+from vora_fds.serving.model_bundles import CatBoostBundleUnavailable
+
 TEST_MODEL_VERSION = "catboost-v0.5.0-20261216T140000Z-0123abcd"
 
 
@@ -47,6 +49,13 @@ class FailingLightGBMPredictor(LightGBMStub):
 class FailingCatBoostPredictor(CatBoostStub):
     def predict(self, frame: PredictionFrame) -> PredictionFrame:
         raise RuntimeError("simulated CatBoost failure")
+
+
+class MissingCatBoostPredictor(CatBoostStub):
+    def predict(self, frame: PredictionFrame) -> PredictionFrame:
+        raise CatBoostBundleUnavailable(
+            "Missing model.joblib under the local bundle root"
+        )
 
 
 @contextmanager
@@ -202,6 +211,31 @@ def test_catboost_prediction_logs_controlled_error() -> None:
 
     assert response.status_code == 500
     assert response.json() == {"detail": "CatBoost prediction error"}
+    assert events == [
+        {
+            "endpoint": "/predict/catboost",
+            "model_version": "unknown",
+            "model_family": "catboost",
+            "status": "error",
+        }
+    ]
+
+
+def test_catboost_only_starts_without_a_bundle_and_returns_503_on_prediction() -> None:
+    events: list[dict[str, object]] = []
+    with serving_client(
+        "catboost-only",
+        catboost_predictor=MissingCatBoostPredictor,
+        log_metric=events.append,
+    ) as client:
+        assert client.get("/health").json() == {"status": "healthy"}
+        assert client.get("/docs").status_code == 200
+        payload = {"data": {"TransactionAmt": 20.0}}
+        assert client.post("/predict", json=payload).status_code == 404
+        response = client.post("/predict/catboost", json=payload)
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "CatBoost model bundle is not available"}
     assert events == [
         {
             "endpoint": "/predict/catboost",

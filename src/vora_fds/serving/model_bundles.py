@@ -7,6 +7,11 @@ CATBOOST_RELEASE_TARGET = "v0.5.0"
 LEGACY_MODEL_DIR = Path("model_artifacts")
 LEGACY_LIGHTGBM_MODEL_VERSION = "v1"
 
+
+class CatBoostBundleUnavailable(FileNotFoundError):
+    """A required file is missing from the configured CatBoost bundle."""
+
+
 LIGHTGBM_BUNDLE_FILES = {
     "model": "model.joblib",
     "transformer": "feature_transformer.joblib",

@@ -11,6 +11,7 @@ import pandas as pd
 from vora_fds.serving.model_bundles import (
     CATBOOST_BUNDLE_DIR,
     CATBOOST_BUNDLE_FILES,
+    CatBoostBundleUnavailable,
     configured_model_root,
     is_catboost_model_version,
 )
@@ -94,7 +95,9 @@ class CatBoostPredictor:
             str(path) for path in artifact_paths.values() if not path.exists()
         ]
         if missing_paths:
-            raise FileNotFoundError(f"Missing CatBoost artifact files: {missing_paths}")
+            raise CatBoostBundleUnavailable(
+                f"Missing CatBoost artifact files: {missing_paths}"
+            )
 
         self.model = _load_joblib_path(artifact_paths["model"])
         self.feature_engine = _load_joblib_path(artifact_paths["transformer"])

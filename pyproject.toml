@@ -24,6 +24,9 @@ dependencies = [
     "uvicorn==0.41.0",
 ]
 
+[project.scripts]
+vora-fds-dev = "vora_fds.serving.dev:main"
+
 [dependency-groups]
 dev = [
     "httpx==0.27.0",

@@ -9,7 +9,10 @@ from fastapi import FastAPI, HTTPException
 from prometheus_client import Counter, Histogram, make_asgi_app
 from pydantic import BaseModel
 
-from vora_fds.serving.model_bundles import LEGACY_LIGHTGBM_MODEL_VERSION
+from vora_fds.serving.model_bundles import (
+    LEGACY_LIGHTGBM_MODEL_VERSION,
+    CatBoostBundleUnavailable,
+)
 from vora_fds.serving.predict_catboost import CatBoostPredictor
 from vora_fds.serving.predict_lightgbm import FraudPredictor
 from vora_fds.serving.telemetry.metrics_file_logger import log_api_metric
@@ -198,7 +201,7 @@ def predict_catboost(transaction: TransactionInput):
         logger.info("CatBoost prediction successful")
         return response
 
-    except Exception:
+    except Exception as exc:
         logger.exception("CatBoost prediction failed")
         latency = time.time() - start_time
         log_api_metric(
@@ -209,4 +212,8 @@ def predict_catboost(transaction: TransactionInput):
         )
         REQUEST_COUNT.labels(**metric_labels, status="error").inc()
         REQUEST_LATENCY.labels(**metric_labels, status="error").observe(latency)
+        if isinstance(exc, CatBoostBundleUnavailable):
+            raise HTTPException(
+                status_code=503, detail="CatBoost model bundle is not available"
+            ) from exc
         raise HTTPException(status_code=500, detail="CatBoost prediction error")

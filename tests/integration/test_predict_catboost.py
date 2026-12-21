@@ -7,7 +7,11 @@ import pandas as pd
 import pytest
 
 from vora_fds.serving import predict_catboost
-from vora_fds.serving.model_bundles import CATBOOST_BUNDLE_DIR, CATBOOST_BUNDLE_FILES
+from vora_fds.serving.model_bundles import (
+    CATBOOST_BUNDLE_DIR,
+    CATBOOST_BUNDLE_FILES,
+    CatBoostBundleUnavailable,
+)
 from vora_fds.serving.predict_catboost import EXPECTED_FEATURE_COUNT, CatBoostPredictor
 
 TEST_MODEL_VERSION = "catboost-v0.5.0-20261216T140000Z-0123abcd"
@@ -21,11 +25,6 @@ def test_catboost_uses_the_default_bundle_directory(monkeypatch, tmp_path):
     predictor = CatBoostPredictor()
     assert predictor.artifact_dir == CATBOOST_BUNDLE_DIR
 
-    with pytest.raises(FileNotFoundError, match="model.joblib"):
-        predictor._ensure_loaded()
-
-    for name in CATBOOST_BUNDLE_FILES.values():
-        (CATBOOST_BUNDLE_DIR / name).touch()
     loaded_names = []
 
     def load_stub(path):
@@ -38,6 +37,13 @@ def test_catboost_uses_the_default_bundle_directory(monkeypatch, tmp_path):
         "threshold.json": {"threshold": 0.10},
     }
     monkeypatch.setattr(predict_catboost, "_load_joblib_path", load_stub)
+
+    with pytest.raises(CatBoostBundleUnavailable, match="model.joblib"):
+        predictor._ensure_loaded()
+    assert loaded_names == []
+
+    for name in CATBOOST_BUNDLE_FILES.values():
+        (CATBOOST_BUNDLE_DIR / name).touch()
     monkeypatch.setattr(
         predict_catboost, "_load_json", lambda path: responses[path.name]
     )

@@ -1,5 +1,6 @@
 # Add only reviewed, model-free test modules.
 tests/unit/test_ci_selection.py
+tests/unit/test_dev_startup.py
 tests/unit/test_inference.py
 tests/unit/test_threshold_evaluation.py
 tests/unit/test_threshold_selection.py

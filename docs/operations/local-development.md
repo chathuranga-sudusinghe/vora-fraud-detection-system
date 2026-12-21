@@ -194,9 +194,10 @@ root throughout a batch run.
 With the variable set, LightGBM checks for the model, transformer, feature
 columns, threshold, and metadata files
 before loading a model or transformer. Batch jobs check before reading data or
-writing outputs. CatBoost checks its bundle on the first scoring request, so
-`/health` can still report that the API is running while CatBoost scoring
-returns an error. A configured root selects the canonical bundle layout for both models.
+writing outputs. CatBoost checks its bundle on the first scoring request.
+`/health` reports that the API is running, and `POST /predict/catboost`
+returns HTTP 503 if required bundle files are missing. A configured root
+selects the canonical bundle layout for both models.
 
 With the variable unset, LightGBM reads `model_artifacts/` and CatBoost reads
 `artifacts/models/catboost/`.
@@ -368,7 +369,33 @@ Record score parity separately if a reference score and tolerance are
 approved. The rehearsal performs CPU inference without opening the held-out
 Test partition.
 
-## Start the API
+## Start the local API with reload
+
+From the repository root, install the new launcher if the environment was
+synced before this change. The inexact sync retains installed optional
+packages such as XGBoost.
+
+```bash
+uv sync --locked --inexact --group parquet
+```
+
+Then start the API:
+
+```bash
+uv run --no-sync vora-fds-dev
+```
+
+The launcher binds to `127.0.0.1:8000`, watches `src/` for changes, and defaults
+to CatBoost-only mode. An explicit `FDS_SCORING_MODE` takes precedence. The API
+accepts `dual` or `catboost-only`. In CatBoost-only mode, `/health` and `/docs`
+are available without a bundle, and the LightGBM `POST /predict` route is
+disabled.
+
+For CatBoost scoring, use the default `artifacts/models/catboost/` bundle
+directory or set `FDS_MODEL_ROOT` to the parent of a `catboost/` bundle
+directory. The Owner verifies scoring with an approved trained bundle.
+
+## Start the API with Docker Compose
 
 From the repository root:
 

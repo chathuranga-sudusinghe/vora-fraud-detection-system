@@ -12,7 +12,7 @@ Use descriptive names for maintained folders and files. Markdown documents use l
 | `src/vora_fds/features/`, `src/vora_fds/training/`, `src/vora_fds/evaluation/` | Feature preparation, model training, and evaluation |
 | `src/vora_fds/experiments/` | Experimental comparisons and tuning |
 | `src/fraud_detection/features/`, `src/ml/training/` | Legacy serialized transformer import paths |
-| `configs/` | Application and training configuration |
+| `configs/catboost_features.yaml` | Optional feature overrides for CatBoost transformer construction when PyYAML is installed |
 | `src/vora_fds/serving/telemetry/` | Python metrics, logging, health, and drift helpers |
 | `monitoring/` | Prometheus and Grafana configuration |
 | `lakehouse/`, `artifacts/models/`, `artifacts/metrics/`, `model_artifacts/` | Data pipeline paths, new serving bundles, runtime metrics, and legacy serving bundles |
@@ -31,6 +31,22 @@ Use descriptive names for maintained folders and files. Markdown documents use l
 ## Installed package
 
 Install the `vora-fraud-detection-system` distribution before invoking CLI modules with `python -m vora_fds.<group>.<module>`. The `src/` layout lets regular installations exercise the distributed package without the checkout shadowing it. Run repository data and bundle commands from the repository root after installation. Runtime agents and the historical neural-network experiment are outside the rollback release scope.
+
+## Configuration
+
+The locked environment and runtime images do not include PyYAML, so new
+transformers use the built-in feature defaults. The runtime images also omit
+the checkout's `configs/` directory. The settings consumed from
+`configs/catboost_features.yaml` match the built-in defaults.
+
+With PyYAML installed, the transformer constructor reads
+`configs/catboost_features.yaml` or an explicitly supplied config path. If the
+file exists, its top-level keys override the built-in defaults. Serving
+loads the fitted transformer from the selected bundle.
+
+The API reads `FDS_SCORING_MODE` and `FDS_MODEL_ROOT` from the environment.
+See the [local development guide](../operations/local-development.md#artifact-availability)
+for the accepted modes, bundle paths, and defaults.
 
 ## Compatibility boundaries
 
