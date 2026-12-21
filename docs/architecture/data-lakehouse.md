@@ -30,6 +30,54 @@ Use Parquet with versioned manifests and controlled writers for the v1.0.0 basel
 
 Evaluate Apache Iceberg when an assessed requirement calls for transactional concurrent writers, table-level snapshots and rollback, or schema and partition evolution across engines. Compare operational overhead and verified engine/catalog compatibility before adoption. The v1.0.0 plan makes neither a catalog nor a distributed engine a prerequisite for the local workflow. [Apache Parquet overview](https://parquet.apache.org/docs/overview/) · [Apache Iceberg reliability and performance](https://iceberg.apache.org/docs/latest/#reliability-and-performance)
 
+## Local synthetic transaction snapshots
+
+The [snapshot publisher](../../src/fraud_detection/data/publish_transaction_snapshot.py) accepts one small synthetic UTF-8 JSON Lines batch per invocation. Use LF or CRLF line endings and one JSON object per line. Each object must have these four fields:
+
+| Field | Version 1 contract |
+| --- | --- |
+| `source_id` | Event source. An ASCII letter or digit followed by up to 127 ASCII letters, digits, dots, underscores, or hyphens. |
+| `event_id` | Event identifier scoped to its source, with the same syntax as `source_id`. |
+| `event_time` | ISO 8601 date and time with a `T` separator, seconds, and an explicit `Z` or numeric UTC offset. Fractional seconds may have up to six digits. Stored in UTC. |
+| `amount` | A JSON number exactly representable as a signed decimal with at most 16 whole digits and two fractional digits. Equivalent decimal values are normalized without rounding. |
+
+The publisher validates rows before grouping by `(source_id, event_id)`. An invalid row is counted by its first validation failure and does not enter a group. A group with one normalized payload contributes one accepted row and counts its other deliveries separately. A group with different normalized times or amounts contributes only conflict rejections. For `A, A, B`, all three rows count as conflicts. Equal amounts or times on distinct event identities are retained. Output is sorted by source ID and event ID. Deduplication is batch-local. The publisher records ingestion time once per publication attempt in the Parquet `ingested_at` column and leaves the source file untouched.
+
+The version 1 Parquet output has these non-nullable columns in order.
+
+| Column | Arrow type |
+| --- | --- |
+| `source_id` | `string` |
+| `event_id` | `string` |
+| `event_time` | `timestamp[us, tz=UTC]` |
+| `ingested_at` | `timestamp[us, tz=UTC]` |
+| `amount` | `decimal128(18, 2)` |
+
+Run from the checkout on the WSL Linux filesystem with Python 3.12 and the existing offline environment. Use a new directory below the ignored repository-root `tmp/` for this example:
+
+```bash
+mkdir -p tmp/issue-121-example/snapshots
+cat > tmp/issue-121-example/transactions.jsonl <<'JSONL'
+{"source_id":"example-shop","event_id":"example-001","event_time":"2026-01-01T10:30:00Z","amount":12.50}
+{"source_id":"example-shop","event_id":"example-001","event_time":"2026-01-01T11:30:00+01:00","amount":12.5}
+{"source_id":"example-shop","event_id":"example-002","event_time":"2026-01-01T10:32:00Z","amount":7.25}
+JSONL
+.venv/bin/python -B -m fraud_detection.data.publish_transaction_snapshot \
+  --input tmp/issue-121-example/transactions.jsonl \
+  --output-root tmp/issue-121-example/snapshots \
+  --input-source example-export \
+  --source-version v1 \
+  --transformation-revision synthetic-example
+```
+
+The command prints the repository-relative path to the committed manifest. Input and output paths must stay below `tmp/` without symlinks, and the output root must already exist. `--input-source` identifies the batch export independently of the event sources. The source ID, source version, and transformation revision arguments use the same token syntax as the event identifiers. Supply the actual transformation revision for a pinned candidate and an explicit test identifier for an uncommitted synthetic run.
+
+Each snapshot has a `manifest.json` and a Snappy-compressed `transactions.parquet`. The manifest records its own version, the dataset and snapshot IDs, the schema and rules versions, the source identity, version and SHA-256 checksum, the transformation revision, and the run ID. It also records the relative Parquet path, checksum, row count, separate event and ingestion time bounds, and counts for input, accepted, discarded redeliveries, and rejected rows with rejection reasons. Both time bounds are null when no rows are accepted. Reconciliation is input = accepted + discarded redeliveries + rejected. The manifest and command output omit transaction payloads.
+
+The snapshot ID uses the dataset, source identity and version, input SHA-256, and schema and rules versions. Bump the rules version when output semantics change. The transformation revision and run ID record lineage. A replay in the same output root validates the committed snapshot and reuses its original manifest, ingestion time, and Parquet checksum. A fresh build in another root assigns its own ingestion time and run ID.
+
+The publisher verifies staged files, syncs them and their directory, and renames that directory into the committed snapshot location before syncing the output root. Readers resolve only `<output-root>/<snapshot-id>/manifest.json`. A retry starts fresh after a pre-publication interruption and reuses a verified snapshot after a post-publication interruption. Leftover `.staging-*` directories are ignored. A committed directory that fails verification is left available for investigation and causes publication to fail. The local checks inject interrupted operations around the rename boundary. Power-loss recovery and behaviour on Windows-mounted filesystems are unverified.
+
 ## Research flow and training evidence
 
 Use the study’s chronological order and reproduce its data-preparation checks before fitting Vora FDS candidates. For an authorized IEEE-CIS replay, preserve transaction and identity sources separately, then make a transaction-led left join on `TransactionID`. Verify key cardinality and row counts, preserve transactions with missing identity data, and keep labels separate from the model features. The study audited repeated feature vectors. Vora FDS deduplicates transport redelivery by event identity and retains legitimate distinct transactions with matching features. Publish feature and split manifests as Parquet snapshot metadata. [Research data preparation](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/blob/5d518fb47d556df78c362d33d2b9d120f44eb1fc/docs/data-preparation.md)
