@@ -92,7 +92,7 @@ jobs:
       - name: Install dependencies
         if: steps.scope.outputs.run_heavy == 'true'
         run: |
-          uv sync --locked --python 3.12
+          uv sync --locked --python 3.12 --group parquet
           uv pip check --python .venv/bin/python
           .venv/bin/python -I -B - <<'PY'
           from importlib.util import find_spec
@@ -112,10 +112,10 @@ jobs:
         if: steps.scope.outputs.run_heavy == 'true'
         run: |
           uv run --locked python -c 'from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer'
-          uv run --locked ruff check tests/test_api_contract.py
-          uv run --locked ruff format --check tests/test_api_contract.py
-          MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/vora_fds/serving/main.py tests/test_api_contract.py
-          uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py tests/test_model_bundle_paths.py tests/test_predict_catboost.py tests/test_catboost_artifact_creation.py tests/test_catboost_artifact_validation.py
+          uv run --locked ruff check tests/integration/test_api_contract.py
+          uv run --locked ruff format --check tests/integration/test_api_contract.py
+          MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/vora_fds/serving/main.py tests/integration/test_api_contract.py
+          uv run --no-sync python -I -B scripts/run_ci_tests.py
 
       - name: Build API and streaming images
         if: steps.scope.outputs.run_heavy == 'true'

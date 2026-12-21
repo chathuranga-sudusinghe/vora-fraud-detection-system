@@ -9,7 +9,7 @@ from vora_fds.serving.predict_lightgbm import FraudPredictor
 from vora_fds.features.lightgbm_features import FraudFeatureEngineeringEngine
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ARTIFACT_DIR = PROJECT_ROOT / "model_artifacts"
 FEATURE_COLUMNS_PATH = ARTIFACT_DIR / "feature_columns_v1.json"
 TRANSFORMER_PATH = ARTIFACT_DIR / "feature_transformer_v1.joblib"

@@ -32,8 +32,11 @@ dev = [
     "pytest==8.2.2",
     "ruff",
 ]
-offline = [
+parquet = [
     "pyarrow==24.0.0",
+]
+offline = [
+    { include-group = "parquet" },
     "xgboost==3.2.0",
 ]
 
@@ -54,5 +57,5 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
-testpaths = ["tests"]
+testpaths = ["tests/unit"]
 filterwarnings = ["ignore::pandas.errors.PerformanceWarning"]

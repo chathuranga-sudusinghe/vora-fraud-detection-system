@@ -168,21 +168,26 @@ The tables in this section record the destinations used for v0.5.0. The active p
 | `docs/reports/repository_architecture_and_capability_audit.md` | `docs/evidence/architecture-audit.md` |
 | `docs/roadmap/post-v1-ai-agent-integration.md` | `docs/roadmap/ai-agent-integration.md` |
 
+## Test layout
+
+| Path | Responsibility |
+| --- | --- |
+| `tests/unit/` | Isolated checks and default pytest discovery |
+| `tests/integration/` | API, configuration, bundle and snapshot checks with synthetic inputs |
+| `tests/model_integration/` | Owner-run checks that load trained bundles or fit models or preprocessors |
+| `tests/ci-selection.txt` | Reviewed list of explicit test files run in CI |
+
+The API contract module combines endpoint responses, controlled failures and
+metrics checks using predictor stubs. Some test modules still live directly
+under `tests/` pending classification and relocation.
+
 ## Proposed application moves
 
 These paths are proposed for separate, approved batches. This table does not describe applied changes. Validate imports and relative paths per group. Verify installation and preserve artifact, API, and rollback contracts before accepting runtime moves.
 
 | Existing path | Proposed path |
 | --- | --- |
-| `tests/test_api.py` | `tests/api/test_api.py` |
 | `tests/test_data_pipeline.py` | `tests/data/test_data_pipeline.py` |
-| `tests/test_feature_contract_guards.py` | `tests/ml/test_feature_contract_guards.py` |
-| `tests/test_catboost_features.py` | `tests/ml/test_catboost_features.py` |
-| `tests/test_grafana_dashboard.py` | `tests/operations/test_grafana_dashboard.py` |
-| `tests/test_inference.py` | `tests/ml/test_inference.py` |
-| `tests/test_model_artifacts.py` | `tests/ml/test_model_artifacts.py` |
-| `tests/test_catboost_artifact_creation.py` | `tests/ml/test_catboost_artifact_creation.py` |
-| `tests/test_catboost_artifact_validation.py` | `tests/ml/test_catboost_artifact_validation.py` |
 | `tests/test_catboost_tuning.py` | `tests/ml/test_catboost_tuning.py` |
 | `tests/test_catboost_tuning_report.py` | `tests/reports/test_catboost_tuning_report.py` |
 | `tests/test_controlled_weight_search.py` | `tests/ml/test_controlled_weight_search.py` |
@@ -201,9 +206,4 @@ These paths are proposed for separate, approved batches. This table does not des
 | `tests/test_recall_improvement.py` | `tests/ml/test_recall_improvement.py` |
 | `tests/test_recall_improvement_report.py` | `tests/reports/test_recall_improvement_report.py` |
 | `tests/test_threshold_selection_report.py` | `tests/reports/test_threshold_selection_report.py` |
-| `tests/test_predict_catboost.py` | `tests/ml/test_predict_catboost.py` |
-| `tests/test_threshold_evaluation.py` | `tests/ml/test_threshold_evaluation.py` |
-| `tests/test_threshold_selection.py` | `tests/ml/test_threshold_selection.py` |
 | `tests/test_train_lgbm_candidate.py` | `tests/ml/test_train_lgbm_candidate.py` |
-| `tests/test_training.py` | `tests/ml/test_training.py` |
-| `tests/test_train_catboost_pipeline.py` | `tests/ml/test_train_catboost_pipeline.py` |

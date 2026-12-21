@@ -1,5 +1,5 @@
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import partial
 from importlib.util import find_spec, module_from_spec
@@ -39,26 +39,41 @@ class UnavailableLightGBM:
         pytest.fail("CatBoost-only startup must not construct a LightGBM predictor.")
 
 
+class FailingLightGBMPredictor(LightGBMStub):
+    def predict(self, frame: PredictionFrame) -> PredictionFrame:
+        raise RuntimeError("simulated LightGBM failure")
+
+
+class FailingCatBoostPredictor(CatBoostStub):
+    def predict(self, frame: PredictionFrame) -> PredictionFrame:
+        raise RuntimeError("simulated CatBoost failure")
+
+
 @contextmanager
-def serving_client(scoring_mode: str | None) -> Iterator[TestClient]:
+def serving_client(
+    scoring_mode: str | None,
+    *,
+    lightgbm_predictor: type[LightGBMStub] = LightGBMStub,
+    catboost_predictor: type[CatBoostStub] = CatBoostStub,
+    log_metric: Callable[[dict[str, object]], None] | None = None,
+) -> Iterator[TestClient]:
     with pytest.MonkeyPatch.context() as patch:
         if scoring_mode is None:
             patch.delenv("FDS_SCORING_MODE", raising=False)
         else:
             patch.setenv("FDS_SCORING_MODE", scoring_mode)
-        lightgbm_predictor = (
-            UnavailableLightGBM if scoring_mode == "catboost-only" else LightGBMStub
-        )
         for module_name, class_name, predictor in (
             (
                 "vora_fds.serving.predict_lightgbm",
                 "FraudPredictor",
-                lightgbm_predictor,
+                UnavailableLightGBM
+                if scoring_mode == "catboost-only"
+                else lightgbm_predictor,
             ),
             (
                 "vora_fds.serving.predict_catboost",
                 "CatBoostPredictor",
-                CatBoostStub,
+                catboost_predictor,
             ),
         ):
             stub_module = ModuleType(module_name)
@@ -76,7 +91,7 @@ def serving_client(scoring_mode: str | None) -> Iterator[TestClient]:
         patch.setitem(sys.modules, spec.name, module)
         spec.loader.exec_module(module)
 
-        patch.setattr(module, "log_api_metric", lambda _event: None)
+        patch.setattr(module, "log_api_metric", log_metric or (lambda _event: None))
         with TestClient(module.app) as test_client:
             yield test_client
 
@@ -113,6 +128,88 @@ def test_catboost_response_contract(client: TestClient) -> None:
         "model_family": "catboost",
         "feature_count": 831,
     }
+
+
+def test_lightgbm_prediction_logs_success() -> None:
+    events: list[dict[str, object]] = []
+    with serving_client("dual", log_metric=events.append) as client:
+        response = client.post("/predict", json={"data": {"TransactionAmt": 20.0}})
+
+    assert response.status_code == 200
+    assert events == [
+        {
+            "endpoint": "/predict",
+            "model_version": "v1",
+            "model_family": "lightgbm",
+            "status": "success",
+            "fraud_probability": 0.25,
+            "fraud_prediction": 1,
+        }
+    ]
+
+
+def test_lightgbm_prediction_logs_controlled_error() -> None:
+    events: list[dict[str, object]] = []
+    with serving_client(
+        "dual", lightgbm_predictor=FailingLightGBMPredictor, log_metric=events.append
+    ) as client:
+        response = client.post("/predict", json={"data": {"TransactionAmt": 20.0}})
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Prediction error"}
+    assert events == [
+        {
+            "endpoint": "/predict",
+            "model_version": "v1",
+            "model_family": "lightgbm",
+            "status": "error",
+        }
+    ]
+
+
+def test_catboost_prediction_logs_success() -> None:
+    events: list[dict[str, object]] = []
+    with serving_client("catboost-only", log_metric=events.append) as client:
+        response = client.post(
+            "/predict/catboost", json={"data": {"TransactionAmt": 20.0}}
+        )
+
+    assert response.status_code == 200
+    assert events == [
+        {
+            "endpoint": "/predict/catboost",
+            "model_version": TEST_MODEL_VERSION,
+            "model_family": "catboost",
+            "status": "success",
+            "fraud_probability": 0.25,
+            "fraud_prediction": 1,
+            "threshold": 0.10,
+            "feature_count": 831,
+        }
+    ]
+
+
+def test_catboost_prediction_logs_controlled_error() -> None:
+    events: list[dict[str, object]] = []
+    with serving_client(
+        "catboost-only",
+        catboost_predictor=FailingCatBoostPredictor,
+        log_metric=events.append,
+    ) as client:
+        response = client.post(
+            "/predict/catboost", json={"data": {"TransactionAmt": 20.0}}
+        )
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "CatBoost prediction error"}
+    assert events == [
+        {
+            "endpoint": "/predict/catboost",
+            "model_version": "unknown",
+            "model_family": "catboost",
+            "status": "error",
+        }
+    ]
 
 
 @pytest.mark.parametrize("endpoint", ["/predict", "/predict/catboost"])

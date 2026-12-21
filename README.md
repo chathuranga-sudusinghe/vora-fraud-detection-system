@@ -82,6 +82,10 @@ The proposed queue prioritizes work for a human analyst. The release scope exclu
 
 The [test suite](tests/) includes API, feature and artifact contract, model workflow, and monitoring checks. The [historical evidence](docs/evidence/legacy-readme.md) preserves earlier benchmark and validation results. The next evaluation will compare candidate models under the same time windows and review budgets, with separate unit checks and model-artifact integration checks. See the [evaluation scope](docs/planning/review-capacity.md#fresh-training-and-evaluation).
 
+Run the [unit tests](tests/unit/) with `uv run --no-sync pytest tests/unit`.
+The [local development guide](docs/operations/local-development.md#model-free-checks)
+lists the CI command and the requirements for model integration tests.
+
 ## Technology stack and repository layout
 
 | Path | Purpose |
