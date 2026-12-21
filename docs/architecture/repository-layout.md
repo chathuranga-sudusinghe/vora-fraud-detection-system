@@ -8,39 +8,41 @@ Use descriptive names for maintained folders and files. Markdown documents use l
 
 | Path | Responsibility |
 | --- | --- |
-| `src/fraud_detection/serving/` | FastAPI, streaming, prediction, and runtime metrics |
-| `src/fraud_detection/features/`, `src/fraud_detection/training/`, `src/fraud_detection/evaluation/` | Feature preparation, model training, and evaluation |
-| `src/fraud_detection/experiments/` | Experimental comparisons and tuning |
-| `src/ml/training/` | Legacy serialized transformer import paths |
+| `src/vora_fds/serving/` | FastAPI, streaming, prediction, and runtime metrics |
+| `src/vora_fds/features/`, `src/vora_fds/training/`, `src/vora_fds/evaluation/` | Feature preparation, model training, and evaluation |
+| `src/vora_fds/experiments/` | Experimental comparisons and tuning |
+| `src/fraud_detection/features/`, `src/ml/training/` | Legacy serialized transformer import paths |
 | `configs/` | Application and training configuration |
-| `src/fraud_detection/serving/telemetry/` | Python metrics, logging, health, and drift helpers |
+| `src/vora_fds/serving/telemetry/` | Python metrics, logging, health, and drift helpers |
 | `monitoring/` | Prometheus and Grafana configuration |
 | `lakehouse/`, `artifacts/models/`, `artifacts/metrics/`, `model_artifacts/` | Data pipeline paths, new serving bundles, runtime metrics, and legacy serving bundles |
-| `src/fraud_detection/data/`, `src/fraud_detection/bundles/`, `src/fraud_detection/reports/` | CLI entry points for data preparation, model bundles, and reports |
+| `src/vora_fds/data/`, `src/vora_fds/bundles/`, `src/vora_fds/reports/` | CLI entry points for data preparation, model bundles, and reports |
 | `tests/` | Regression, benchmark and evaluation checks |
 | `docs/architecture/`, `docs/interfaces/`, `docs/operations/`, `docs/planning/`, `docs/evidence/`, and `docs/roadmap/` | System design, published interface shape, operating guides, forward plan, prior results, and future work |
 | `docs/references.md` | Authoritative sources and their use in engineering decisions |
 
 ## Data to serving flow
 
-1. Run data preparation through `src/fraud_detection/data/`. The inputs and outputs follow the stages under `lakehouse/`.
-2. Use `src/fraud_detection/features/` for feature preparation, `src/fraud_detection/training/` for fitted models, and `src/fraud_detection/evaluation/` for metrics and threshold policy. Experiment workflows live under `src/fraud_detection/experiments/`.
-3. Create and validate candidate bundles through `src/fraud_detection/bundles/`. Use `src/fraud_detection/reports/` to generate experiment reports. Keep rehearsal outputs under `tmp/`.
-4. Serve an accepted CatBoost bundle from `artifacts/models/catboost/` through `src/fraud_detection/serving/`. Legacy transformer imports live under `src/ml/training/` for rollback compatibility.
+1. Run data preparation through `src/vora_fds/data/`. The inputs and outputs follow the stages under `lakehouse/`.
+2. Use `src/vora_fds/features/` for feature preparation, `src/vora_fds/training/` for fitted models, and `src/vora_fds/evaluation/` for metrics and threshold policy. Experiment workflows live under `src/vora_fds/experiments/`.
+3. Create and validate candidate bundles through `src/vora_fds/bundles/`. Use `src/vora_fds/reports/` to generate experiment reports. Keep rehearsal outputs under `tmp/`.
+4. Serve an accepted CatBoost bundle from `artifacts/models/catboost/` through `src/vora_fds/serving/`.
 
 ## Installed package
 
-Install the project before invoking CLI modules with `python -m fraud_detection.<group>.<module>`. The `src/` layout lets regular installations exercise the distributed package without the checkout shadowing it. Run repository data and bundle commands from the repository root after installation. Runtime agents and the historical neural-network experiment are outside the rollback release scope.
+Install the `vora-fraud-detection-system` distribution before invoking CLI modules with `python -m vora_fds.<group>.<module>`. The `src/` layout lets regular installations exercise the distributed package without the checkout shadowing it. Run repository data and bundle commands from the repository root after installation. Runtime agents and the historical neural-network experiment are outside the rollback release scope.
 
 ## Compatibility boundaries
 
-- Use `POST /predict` for LightGBM and `POST /predict/catboost` for CatBoost. The `/predict/v2` alias remains available until client migration is verified. The application release version is independent from the model identifiers. See the [API migration plan](../planning/api-migration.md) for the v1.0.0 HTTP contract.
-- New CatBoost runs serialize `fraud_detection.features.catboost_features.CatBoostFeatureTransformer`. The old `ml.training.feature_engineering_v2.FeatureEngineeringV2` import points to that class for rollback. The legacy LightGBM transformer import also remains available. Verify both with Owner-run artifact checks before accepting model compatibility.
-- Use `artifacts/models/catboost/` for a new CatBoost serving bundle and `model_artifacts/` for the legacy bundle. Local rehearsal outputs belong under `tmp/`.
-- Historical evidence uses the bundle filenames and model IDs recorded at the time. The serving compatibility layer recognizes those IDs for the existing bundles. Newly created bundles use descriptive model families, filenames, and run IDs.
+- Use `POST /predict` for LightGBM and `POST /predict/catboost` for CatBoost. The application release version is independent from the model identifiers. See the [API migration plan](../planning/api-migration.md) for the v1.0.0 HTTP contract.
+- New bundles use transformer classes from `vora_fds.features`. The installed `fraud_detection.features.catboost_features.CatBoostFeatureTransformer` path resolves to the canonical CatBoost class. The `fraud_detection.features.lightgbm_features.FraudFeatureEngineeringEngine` and `ml.training.feature_engineering.FraudFeatureEngineeringEngine` paths resolve to the canonical LightGBM class. The Owner verifies the supported v0.5.0 rollback bundle separately.
+- Use `artifacts/models/catboost/` for the canonical CatBoost serving bundle and `model_artifacts/` for the legacy LightGBM bundle. Local rehearsal outputs belong under `tmp/`.
+- Historical evidence records the bundle filenames and model IDs used at the time. The v0.5.0 rollback configuration uses the canonical CatBoost bundle layout and the recorded candidate ID.
 - Both Docker builds use the repository root as context. The Dockerfile paths are `deploy/docker/api.Dockerfile` and `deploy/docker/streaming.Dockerfile`. Local setup, CI, and the image definitions declare Python 3.12 and use `pyproject.toml` with `uv.lock`.
 
 ## Applied v0.5.0 layout changes
+
+The tables in this section record the destinations used for v0.5.0. The active package moved from `src/fraud_detection/` to `src/vora_fds/` for v1.0.0.
 
 | Previous path | Current path |
 | --- | --- |

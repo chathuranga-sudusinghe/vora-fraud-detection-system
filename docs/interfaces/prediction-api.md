@@ -94,10 +94,7 @@ Error response:
 
 ### POST /predict/catboost
 
-CatBoost fraud prediction endpoint. In the default configuration,
-`POST /predict/v2` remains a compatibility alias with the same request,
-response, and error behavior. Clients using the rollback configuration
-must use `POST /predict/catboost`.
+CatBoost fraud prediction endpoint for both the default and `v0.5.0` rollback configurations.
 
 Model family: CatBoost
 
@@ -170,7 +167,7 @@ Note: `GET /metrics` may redirect to `GET /metrics/`.
 File-based API metric logging is implemented in:
 
 ```text
-src/fraud_detection/serving/telemetry/metrics_file_logger.py
+src/vora_fds/serving/telemetry/metrics_file_logger.py
 ```
 
 Prediction metric events are written to:

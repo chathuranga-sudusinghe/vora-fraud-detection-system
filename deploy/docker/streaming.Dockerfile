@@ -14,4 +14,4 @@ COPY src ./src
 RUN uv sync --locked --no-dev --no-editable --no-cache --no-python-downloads \
     && uv pip check
 
-CMD ["python", "-m", "fraud_detection.serving.streaming.consumer"]
+CMD ["python", "-m", "vora_fds.serving.streaming.consumer"]

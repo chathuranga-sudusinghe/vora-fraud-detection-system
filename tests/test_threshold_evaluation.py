@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from fraud_detection.evaluation.threshold_evaluation import (
+from vora_fds.evaluation.threshold_evaluation import (
     DEFAULT_THRESHOLD_GRID,
     THRESHOLD_EVALUATION_COLUMNS,
     evaluate_candidate_thresholds,

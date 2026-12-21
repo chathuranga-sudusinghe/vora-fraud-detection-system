@@ -1,7 +1,7 @@
 import pytest
 
-import fraud_detection.experiments.cost_sensitive_policy as policy_module
-from fraud_detection.experiments.cost_sensitive_policy import (
+import vora_fds.experiments.cost_sensitive_policy as policy_module
+from vora_fds.experiments.cost_sensitive_policy import (
     build_cost_sensitive_policy_rows,
     evaluate_cost_sensitive_policies,
     run_cost_sensitive_policy_experiment,

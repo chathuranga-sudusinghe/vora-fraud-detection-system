@@ -15,8 +15,8 @@ import httpx
 import pandas as pd
 from fastapi.testclient import TestClient
 
-import fraud_detection.serving.main as api_main
-from fraud_detection.serving.telemetry.metrics_file_logger import log_api_metric
+import vora_fds.serving.main as api_main
+from vora_fds.serving.telemetry.metrics_file_logger import log_api_metric
 
 
 DEFAULT_LOAD_LEVELS = [1, 5, 10, 25, 50]

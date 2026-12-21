@@ -2,8 +2,8 @@ import builtins
 
 import pytest
 
-import fraud_detection.experiments.model_family_comparison as family
-from fraud_detection.experiments.model_family_comparison import (
+import vora_fds.experiments.model_family_comparison as family
+from vora_fds.experiments.model_family_comparison import (
     build_model_family_policy_rows,
     get_optional_model_family_availability,
     run_model_family_comparison_experiment,

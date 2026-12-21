@@ -1,5 +1,5 @@
 import numpy as np
-from fraud_detection.evaluation.threshold import find_optimal_threshold
+from vora_fds.evaluation.threshold import find_optimal_threshold
 
 def test_threshold_function():
 

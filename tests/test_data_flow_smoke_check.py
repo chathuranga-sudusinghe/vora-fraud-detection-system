@@ -1,6 +1,6 @@
 import pandas as pd
 
-import fraud_detection.bundles.smoke_check_data_flow as smoke_check
+import vora_fds.bundles.smoke_check_data_flow as smoke_check
 
 
 def make_merged_frame() -> pd.DataFrame:

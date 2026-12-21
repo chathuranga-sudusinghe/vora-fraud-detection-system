@@ -1,5 +1,5 @@
 import pandas as pd
-from fraud_detection.training.train_lightgbm import train_lightgbm
+from vora_fds.training.train_lightgbm import train_lightgbm
 
 
 def test_training_pipeline():

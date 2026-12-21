@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import fraud_detection.experiments.recall_improvement as recall_experiment
-from fraud_detection.experiments.recall_improvement import (
+import vora_fds.experiments.recall_improvement as recall_experiment
+from vora_fds.experiments.recall_improvement import (
     calculate_scale_pos_weight,
     run_recall_improvement_experiment,
     summarize_false_negatives,

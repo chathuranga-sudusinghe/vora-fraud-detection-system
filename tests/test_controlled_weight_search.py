@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import fraud_detection.experiments.controlled_weight_search as weight_search
-from fraud_detection.experiments.controlled_weight_search import (
+import vora_fds.experiments.controlled_weight_search as weight_search
+from vora_fds.experiments.controlled_weight_search import (
     generate_controlled_scale_pos_weight_candidates,
     run_controlled_weight_search_experiment,
 )

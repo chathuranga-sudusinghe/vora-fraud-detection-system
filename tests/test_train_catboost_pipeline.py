@@ -3,8 +3,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-import fraud_detection.training.catboost_training as lightgbm_experiment
-from fraud_detection.training.catboost_training import (
+import vora_fds.training.catboost_training as lightgbm_experiment
+from vora_fds.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
     LEGACY_LIGHTGBM_ARTIFACT_NAMES,

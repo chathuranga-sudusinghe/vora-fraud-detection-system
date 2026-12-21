@@ -5,8 +5,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from fraud_detection.data import create_catboost_splits as split_script
-from fraud_detection.training import catboost_training
+from vora_fds.data import create_catboost_splits as split_script
+from vora_fds.training import catboost_training
 
 RAW = Path("lakehouse/raw")
 

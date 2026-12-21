@@ -1,7 +1,7 @@
 import pandas as pd
 
-import fraud_detection.experiments.final_policy_validation as final_validation
-from fraud_detection.experiments.final_policy_validation import (
+import vora_fds.experiments.final_policy_validation as final_validation
+from vora_fds.experiments.final_policy_validation import (
     PROMOTION_DO_NOT_PROMOTE,
     PROMOTION_PROMOTE_CANDIDATE,
     get_final_policy_candidates,

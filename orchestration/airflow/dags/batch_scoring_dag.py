@@ -42,21 +42,21 @@ with DAG(
     # 1) external parquet -> processed/test_merged.parquet
     process_test_batch = BashOperator(
         task_id="process_test_batch",
-        bash_command=f"{PYTHON_BIN} -m fraud_detection.data.process_test_batch",
+        bash_command=f"{PYTHON_BIN} -m vora_fds.data.process_test_batch",
         cwd=str(REPO_ROOT),
     )
 
     # 2) processed/test_merged.parquet -> curated/test_batch_curated.parquet
     transform_test_batch = BashOperator(
         task_id="transform_test_batch",
-        bash_command=f"{PYTHON_BIN} -m fraud_detection.data.transform_test_batch",
+        bash_command=f"{PYTHON_BIN} -m vora_fds.data.transform_test_batch",
         cwd=str(REPO_ROOT),
     )
 
     # 3) curated/test_batch_curated.parquet -> curated/test_batch_predictions.parquet
     run_batch_prediction = BashOperator(
         task_id="run_batch_prediction",
-        bash_command=f"{PYTHON_BIN} -m fraud_detection.data.run_batch_prediction",
+        bash_command=f"{PYTHON_BIN} -m vora_fds.data.run_batch_prediction",
         cwd=str(REPO_ROOT),
     )
 

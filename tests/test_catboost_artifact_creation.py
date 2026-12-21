@@ -10,11 +10,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fraud_detection.bundles import create_catboost_bundle as artifact_script
-from fraud_detection.bundles import validate_catboost_bundle as validation_script
-from fraud_detection.serving.model_bundles import CATBOOST_BUNDLE_FILES
-from fraud_detection.training import catboost_training
-from fraud_detection.training.catboost_training import (
+from vora_fds.bundles import create_catboost_bundle as artifact_script
+from vora_fds.bundles import validate_catboost_bundle as validation_script
+from vora_fds.serving.model_bundles import CATBOOST_BUNDLE_FILES
+from vora_fds.training import catboost_training
+from vora_fds.training.catboost_training import (
     validate_catboost_candidate_splits,
 )
 
@@ -281,7 +281,7 @@ def test_trainer_rejects_unapproved_run_before_reading_inputs(
     train, _, _ = candidate_paths
     args = _candidate_args(candidate_paths)
     code_root = tmp_path if case != "installed" else tmp_path / "site-packages"
-    module_path = code_root / "src/fraud_detection/bundles/create_catboost_bundle.py"
+    module_path = code_root / "src/vora_fds/bundles/create_catboost_bundle.py"
     monkeypatch.setattr(artifact_script, "__file__", str(module_path))
 
     def git_output(command, *, cwd, text):
