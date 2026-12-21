@@ -1,6 +1,6 @@
 # v0.5.0 rollback baseline evidence
 
-[Issue #99](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/99) establishes a rollback baseline using the `v0.4.0` methodology. The historical tag points to `2b752dd4294f116f66b4cc845d1c0c6f599a1760`. The Owner reported successful fresh training, directory validation, local CPU inference, and local backup verification. The final restore rehearsal and release acceptance remain pending.
+[Issue #99](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/99) establishes a rollback baseline using the `v0.4.0` methodology. The historical tag points to `2b752dd4294f116f66b4cc845d1c0c6f599a1760`. See [Owner acceptance](#owner-acceptance) for the verified scope of the `v0.5.0` local rollback baseline.
 
 CatBoost is the single rollback model for `v0.5.0`, with
 `POST /predict/catboost` as its only scoring route. The rollback
@@ -82,12 +82,26 @@ Comparison with the historical 831-feature list remains unverified. The
 available record does not establish pre-run performance acceptance criteria.
 The existing transformer can encode an omitted identity field differently
 from an explicit null. The synthetic inference response establishes that the
-bundle loads and scores in the app. Score parity, the additional endpoint
-checks, and CPU inference on the final release checkout remain unverified.
+bundle loads and scores in the app. Score parity remains unverified.
 
-The release tag, application package version, and model ID are separately
-recorded. The reviewed checkout declares the package version as
-`1.0.0.dev0`. The Owner's release acceptance is pending.
+### Owner acceptance
+
+On 2026-12-20, the Owner [accepted `v0.5.0` as the verified local CatBoost rollback baseline](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/99#issuecomment-7887005805).
+The decision names release commit `c8aa3bc90e1d67edf3df09cd7f5943e069aa1824`
+on `main` ([PR #116](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/pull/116))
+and bundle `catboost-v0.5.0-20261220T090609Z-f1302bc5`.
+The reviewed checkout declares application package version `1.0.0.dev0`.
+
+The Owner reported successful GPU training, bundle validation, and backup
+restore with all seven checksums matching. The FastAPI CPU rehearsal and
+browser prediction returned HTTP 200. Health and metrics returned HTTP 200,
+and the disabled scoring routes returned HTTP 404. The acceptance comment
+identifies the release commit. The exact checkout used for the reported CPU
+rehearsal is not separately recorded in that comment.
+
+The verified backup is local. Held-out Test evaluation remains pending. This
+decision applies to the local rollback baseline. The v1.0.0 foundation
+readiness decision is tracked in [#118](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/118).
 
 ### Candidate bundle checksums
 
