@@ -40,6 +40,20 @@ The application writes JSON Lines scoring records to `artifacts/metrics/api_metr
 
 ## Rollback
 
+The [verified local rollback baseline](../evidence/legacy-rollback-baseline.md#owner-acceptance)
+is `v0.5.0` in CatBoost-only mode. Its scoring check sends a synthetic
+transaction to `POST /predict/catboost` with the approved CatBoost bundle.
+Releases before `v0.5.0` are retained for historical reference only and are no
+longer maintained. Their model bundles, including the LightGBM bundles from
+`v0.3.0` and `v0.4.0`, are retired from scoring and rollback use.
+
+During [#122 verification](https://github.com/chathuranga-sudusinghe/vora-fraud-detection-system/issues/122),
+the legacy LightGBM `POST /predict` smoke test stopped at startup because its
+bundle was unavailable. LightGBM scoring remains unverified for that run.
+That smoke test is outside the CatBoost rollback acceptance for #122.
+The legacy route remains available in dual mode until the
+[planned API cutover](../planning/api-migration.md#proposed-v100-api).
+
 Document the recovery revision, known-good bundle, traffic control, and accountable operator before enabling a deployment. Investigate sustained scoring failures, invalid artifacts, violated feature contracts, excessive latency, and unexpected alert-rate shifts against the agreed operating limits.
 
 1. Use the approved deployment or routing control to suspend traffic to the affected route. Confirm the traffic-control mechanism for the target environment during release verification.
