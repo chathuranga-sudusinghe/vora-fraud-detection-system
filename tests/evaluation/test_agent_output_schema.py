@@ -1,4 +1,4 @@
-from fraud_detection.agents import FraudAgent
+from vora_fds.agents import FraudAgent
 
 
 EXPECTED_KEYS = {

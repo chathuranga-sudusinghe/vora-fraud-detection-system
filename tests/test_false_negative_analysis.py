@@ -1,8 +1,8 @@
 import pandas as pd
 import pytest
 
-import fraud_detection.experiments.false_negative_analysis as fn_analysis
-from fraud_detection.experiments.false_negative_analysis import (
+import vora_fds.experiments.false_negative_analysis as fn_analysis
+from vora_fds.experiments.false_negative_analysis import (
     analyze_false_negatives,
     build_outcome_frame,
     summarize_false_negative_groups,

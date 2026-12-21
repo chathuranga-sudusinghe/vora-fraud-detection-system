@@ -1,6 +1,6 @@
 import pytest
 
-from fraud_detection.evaluation.threshold_selection import select_candidate_operating_threshold
+from vora_fds.evaluation.threshold_selection import select_candidate_operating_threshold
 
 
 def test_select_candidate_operating_threshold_returns_comparison_table():

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from fraud_detection.training import train_legacy_lightgbm as trainer
+from vora_fds.training import train_legacy_lightgbm as trainer
 
 
 @pytest.fixture

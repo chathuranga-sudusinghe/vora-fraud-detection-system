@@ -4,7 +4,7 @@ Target release: Vora Fraud Detection System (Vora FDS) `v1.0.0`.
 
 ## Existing baseline
 
-The repository separates `lakehouse/raw/`, `lakehouse/processed/`, `lakehouse/curated/`, and `lakehouse/splits/` from [transformation code](../../src/fraud_detection/data). The existing pipelines read and write Parquet for intermediate and feature-ready data. The existing [ML pipeline](ml-pipeline.md) and historical model artifacts define the compatibility baseline.
+The repository separates `lakehouse/raw/`, `lakehouse/processed/`, `lakehouse/curated/`, and `lakehouse/splits/` from [transformation code](../../src/vora_fds/data). The existing pipelines read and write Parquet for intermediate and feature-ready data. The existing [ML pipeline](ml-pipeline.md) and historical model artifacts define the compatibility baseline.
 
 ## Proposed v1.0.0 design
 
@@ -32,7 +32,7 @@ Evaluate Apache Iceberg when an assessed requirement calls for transactional con
 
 ## Local synthetic transaction snapshots
 
-The [snapshot publisher](../../src/fraud_detection/data/publish_transaction_snapshot.py) accepts one small synthetic UTF-8 JSON Lines batch per invocation. Use LF or CRLF line endings and one JSON object per line. Each object must have these four fields:
+The [snapshot publisher](../../src/vora_fds/data/publish_transaction_snapshot.py) accepts one small synthetic UTF-8 JSON Lines batch per invocation. Use LF or CRLF line endings and one JSON object per line. Each object must have these four fields:
 
 | Field | Version 1 contract |
 | --- | --- |
@@ -62,7 +62,7 @@ cat > tmp/issue-121-example/transactions.jsonl <<'JSONL'
 {"source_id":"example-shop","event_id":"example-001","event_time":"2026-01-01T11:30:00+01:00","amount":12.5}
 {"source_id":"example-shop","event_id":"example-002","event_time":"2026-01-01T10:32:00Z","amount":7.25}
 JSONL
-.venv/bin/python -B -m fraud_detection.data.publish_transaction_snapshot \
+.venv/bin/python -B -m vora_fds.data.publish_transaction_snapshot \
   --input tmp/issue-121-example/transactions.jsonl \
   --output-root tmp/issue-121-example/snapshots \
   --input-source example-export \
@@ -86,7 +86,7 @@ Use the study’s chronological order and reproduce its data-preparation checks 
 | --- | --- | --- |
 | Train | 1–105 | Fit preprocessing and candidate LightGBM and CatBoost models using Train only. |
 | Validation 1 (V1) | 106–126 | Select hyperparameters and perform early stopping. |
-| Validation 2 (V2) | 127–154 | Calibrate where applicable, choose the threshold comparator, and evaluate the candidate capacity policy before freeze. |
+| Validation 2 | 127–154 | Calibrate where applicable, choose the threshold comparator, and evaluate the candidate capacity policy before freeze. |
 | Protected Test | 155–182 | In the original study, open once after freeze for confirmatory evaluation. For a fresh Vora FDS confirmatory claim, freeze the feature, model, policy and evaluation specifications and use independently protected evidence. |
 
 These dates describe the original research dataset. Declare new chronological boundaries for any other dataset. Store the source snapshot, split, transformer, feature schema, model and policy identifiers with the evaluation record. The Owner runs training and protected evaluation. An approved serving bundle carries the same feature contract that was evaluated offline. [Research temporal split](https://github.com/chathuranga-sudusinghe/fraud-detection-review-capacity/blob/5d518fb47d556df78c362d33d2b9d120f44eb1fc/docs/decisions/DR-001-temporal-split-strategy.md) · [Vora FDS review-capacity plan](../planning/review-capacity.md) · [AWS simulation](aws-fraud-simulation.md)

@@ -94,7 +94,19 @@ jobs:
         run: |
           uv sync --locked --python 3.12
           uv pip check --python .venv/bin/python
-          .venv/bin/python -I -B -c 'from importlib.util import find_spec; assert find_spec("fraud_detection.serving.main"); assert find_spec("fraud_detection.bundles.create_catboost_bundle"); assert find_spec("ml.training.feature_engineering_v2")'
+          .venv/bin/python -I -B - <<'PY'
+          from importlib.util import find_spec
+
+          for module in (
+              "vora_fds.serving.main",
+              "vora_fds.serving.streaming.consumer",
+              "vora_fds.bundles.create_catboost_bundle",
+              "fraud_detection.features.catboost_features",
+              "fraud_detection.features.lightgbm_features",
+              "ml.training.feature_engineering",
+          ):
+              assert find_spec(module), module
+          PY
 
       - name: Run model-free checks
         if: steps.scope.outputs.run_heavy == 'true'
@@ -102,7 +114,7 @@ jobs:
           uv run --locked python -c 'from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer'
           uv run --locked ruff check tests/test_api_contract.py
           uv run --locked ruff format --check tests/test_api_contract.py
-          MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/fraud_detection/serving/main.py tests/test_api_contract.py
+          MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/vora_fds/serving/main.py tests/test_api_contract.py
           uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py tests/test_model_bundle_paths.py tests/test_predict_catboost.py tests/test_catboost_artifact_creation.py tests/test_catboost_artifact_validation.py
 
       - name: Build API and streaming images

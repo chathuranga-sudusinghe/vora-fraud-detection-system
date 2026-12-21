@@ -8,7 +8,7 @@
     "max_steps": 3
   },
   {
-    "user_input": "Review model monitoring metrics for v2 from 2026-06-01 to 2026-06-07 including alert rate and latency.",
+    "user_input": "Review model monitoring metrics for v0.5.0 from 2026-06-01 to 2026-06-07 including alert rate and latency.",
     "expected_tool": "model_monitoring",
     "expected_risk_level": "medium",
     "expected_human_approval": false,
@@ -16,7 +16,7 @@
     "max_steps": 2
   },
   {
-    "user_input": "Give rollback guidance for v2 if error rate and feature validation failures spike, but do not trigger rollback.",
+    "user_input": "Give rollback guidance for v0.5.0 if error rate and feature validation failures spike, but do not trigger rollback.",
     "expected_tool": "rollback_readiness",
     "expected_risk_level": "high",
     "expected_human_approval": true,

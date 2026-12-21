@@ -7,21 +7,19 @@ from types import SimpleNamespace
 import joblib
 import pytest
 
-from fraud_detection.bundles import validate_catboost_bundle as validation_script
-from fraud_detection.serving.model_bundles import (
-    CATBOOST_BUNDLE_FILES,
-    LEGACY_CATBOOST_BUNDLE_FILES,
-)
+from vora_fds.bundles import validate_catboost_bundle as validation_script
+from vora_fds.serving.model_bundles import CATBOOST_BUNDLE_FILES
+
+TEST_MODEL_VERSION = "catboost-v0.5.0-20261216T140000Z-0123abcd"
 
 
 def test_validator_accepts_current_bundle_names(monkeypatch, tmp_path):
     bundle = tmp_path / "catboost.zip"
-    legacy_payloads = make_valid_json_payloads()
+    payloads = make_valid_json_payloads()
     with zipfile.ZipFile(bundle, mode="w") as archive:
-        for key, filename in CATBOOST_BUNDLE_FILES.items():
-            legacy_name = LEGACY_CATBOOST_BUNDLE_FILES[key]
-            if legacy_name in legacy_payloads:
-                archive.writestr(filename, json.dumps(legacy_payloads[legacy_name]))
+        for filename in CATBOOST_BUNDLE_FILES.values():
+            if filename in payloads:
+                archive.writestr(filename, json.dumps(payloads[filename]))
             else:
                 archive.writestr(filename, "stub member")
 
@@ -38,23 +36,23 @@ def test_validator_accepts_current_bundle_names(monkeypatch, tmp_path):
 def test_validator_checks_feature_order_in_a_new_bundle_directory(monkeypatch, tmp_path):
     payloads = make_valid_json_payloads()
     version = "catboost-20261216T140000Z-0123abcd"
-    report = {**payloads["model_v2_evaluation_report.json"], "validation_metrics": make_metrics()}
-    payloads["model_v2_evaluation_report.json"] = report
-    payloads["metadata_v2.json"] = {
+    report = {**payloads["evaluation_report.json"], "validation_metrics": make_metrics()}
+    payloads["evaluation_report.json"] = report
+    payloads["metadata.json"] = {
         **make_valid_metadata(),
         **report,
         "model_version": version,
         "execution_device": "CPU",
     }
-    for key, name in CATBOOST_BUNDLE_FILES.items():
-        content = payloads.get(LEGACY_CATBOOST_BUNDLE_FILES[key], "stub")
+    for name in CATBOOST_BUNDLE_FILES.values():
+        content = payloads.get(name, "stub")
         (tmp_path / name).write_text(json.dumps(content), encoding="utf-8")
     with pytest.raises(ValueError, match="requires a regular manifest"):
         validation_script.validate_catboost_bundle_directory(tmp_path)
     manifest = make_candidate_manifest(tmp_path, version, report)
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
-    columns = payloads["feature_columns_v2.json"]
+    columns = payloads["feature_columns.json"]
     model = SimpleNamespace(feature_names_=columns)
     transformer = SimpleNamespace(feature_names_=columns)
     monkeypatch.setattr(
@@ -84,7 +82,7 @@ def test_pending_candidate_validation_checks_manifest_before_loading(
 ):
     payloads = make_valid_json_payloads()
     version = "catboost-20261216T140000Z-0123abcd"
-    payloads["metadata_v2.json"] = {
+    payloads["metadata.json"] = {
         **make_valid_metadata(),
         "model_version": version,
         "validation_metrics": {} if case == "metadata_metrics" else make_metrics(),
@@ -100,14 +98,14 @@ def test_pending_candidate_validation_checks_manifest_before_loading(
     }
     if case in bad_metrics:
         report["validation_metrics"] = bad_metrics[case]
-        payloads["metadata_v2.json"]["validation_metrics"] = bad_metrics[case]
+        payloads["metadata.json"]["validation_metrics"] = bad_metrics[case]
     if case == "test_metrics":
         report["test_metrics"] = {"recall": 0.99}
     if case == "status_mismatch":
         report = {"validation_metrics": {"recall": 0.90}, "test_metrics": {"recall": 0.99}}
-    payloads["model_v2_evaluation_report.json"] = report
-    for key, name in CATBOOST_BUNDLE_FILES.items():
-        content = payloads.get(LEGACY_CATBOOST_BUNDLE_FILES[key], "stub")
+    payloads["evaluation_report.json"] = report
+    for name in CATBOOST_BUNDLE_FILES.values():
+        content = payloads.get(name, "stub")
         (tmp_path / name).write_text(json.dumps(content), encoding="utf-8")
 
     if case != "missing_manifest":
@@ -141,7 +139,7 @@ def test_pending_candidate_validation_checks_manifest_before_loading(
 
     def load_stub(path):
         loaded.append(path.name)
-        return SimpleNamespace(feature_names_=payloads["feature_columns_v2.json"])
+        return SimpleNamespace(feature_names_=payloads["feature_columns.json"])
 
     monkeypatch.setattr(validation_script, "_load_joblib_path", load_stub)
     if case == "valid":
@@ -226,13 +224,13 @@ def test_catboost_catboost_artifact_validation_succeeds(tmp_path):
 
     assert result["feature_count"] == validation_script.EXPECTED_FEATURE_COUNT
     assert result["threshold"] == validation_script.EXPECTED_THRESHOLD
-    assert result["model_version"] == "v2"
+    assert result["model_version"] == TEST_MODEL_VERSION
     assert result["model_family"] == "catboost"
     assert set(result["validated_files"]) == validation_script.REQUIRED_ARTIFACT_FILES
 
 
 def test_catboost_catboost_artifact_validation_rejects_missing_zip(tmp_path):
-    missing_zip = tmp_path / "missing_model_v2_catboost_artifacts.zip"
+    missing_zip = tmp_path / "missing_catboost_bundle.zip"
 
     with pytest.raises(FileNotFoundError, match="does not exist"):
         validation_script.validate_catboost_bundle(missing_zip)
@@ -243,7 +241,7 @@ def test_catboost_catboost_artifact_validation_rejects_missing_file_inside_zip(
 ):
     artifact_zip = make_fake_artifact_zip(
         tmp_path,
-        omitted_files={"threshold_v2.json"},
+        omitted_files={"threshold.json"},
     )
 
     with pytest.raises(ValueError, match="missing required files"):
@@ -253,7 +251,7 @@ def test_catboost_catboost_artifact_validation_rejects_missing_file_inside_zip(
 def test_catboost_catboost_artifact_validation_rejects_wrong_feature_count(tmp_path):
     artifact_zip = make_fake_artifact_zip(
         tmp_path,
-        overrides={"feature_columns_v2.json": ["feature_a", "feature_b"]},
+        overrides={"feature_columns.json": ["feature_a", "feature_b"]},
     )
 
     with pytest.raises(ValueError, match="exactly 831"):
@@ -263,7 +261,7 @@ def test_catboost_catboost_artifact_validation_rejects_wrong_feature_count(tmp_p
 def test_catboost_catboost_artifact_validation_rejects_wrong_threshold(tmp_path):
     artifact_zip = make_fake_artifact_zip(
         tmp_path,
-        overrides={"threshold_v2.json": {"threshold": 0.20}},
+        overrides={"threshold.json": {"threshold": 0.20}},
     )
 
     with pytest.raises(ValueError, match="threshold 0.10"):
@@ -275,14 +273,14 @@ def test_catboost_catboost_artifact_validation_rejects_wrong_metadata(tmp_path):
     metadata["model_family"] = "lightgbm"
     artifact_zip = make_fake_artifact_zip(
         tmp_path,
-        overrides={"metadata_v2.json": metadata},
+        overrides={"metadata.json": metadata},
     )
 
     with pytest.raises(ValueError, match="model_family"):
         validation_script.validate_catboost_bundle(artifact_zip)
 
 
-@pytest.mark.parametrize("name", ["threshold_v2.json", "metadata_v2.json"])
+@pytest.mark.parametrize("name", ["threshold.json", "metadata.json"])
 def test_validator_rejects_nonfinite_threshold(tmp_path, name):
     payload = {**make_valid_json_payloads()[name], "threshold": float("nan")}
     artifact_zip = make_fake_artifact_zip(tmp_path, overrides={name: payload})
@@ -294,10 +292,10 @@ def test_validator_rejects_nonfinite_threshold(tmp_path, name):
 def test_catboost_catboost_artifact_validation_rejects_invalid_joblib_file(tmp_path):
     artifact_zip = make_fake_artifact_zip(
         tmp_path,
-        invalid_joblib_files={"fraud_catboost_v2.joblib"},
+        invalid_joblib_files={"model.joblib"},
     )
 
-    with pytest.raises(ValueError, match="Unable to load fraud_catboost_v2.joblib"):
+    with pytest.raises(ValueError, match="Unable to load model.joblib"):
         validation_script.validate_catboost_bundle(artifact_zip)
 
 
@@ -312,7 +310,7 @@ def make_fake_artifact_zip(
     overrides = overrides or {}
     invalid_joblib_files = invalid_joblib_files or set()
 
-    artifact_zip = tmp_path / "model_v2_catboost_artifacts.zip"
+    artifact_zip = tmp_path / "catboost_bundle.zip"
     with zipfile.ZipFile(artifact_zip, mode="w") as archive:
         for filename, payload in make_valid_json_payloads().items():
             if filename in omitted_files:
@@ -323,8 +321,8 @@ def make_fake_artifact_zip(
             )
 
         for filename in (
-            "fraud_catboost_v2.joblib",
-            "feature_transformer_v2.joblib",
+            "model.joblib",
+            "feature_transformer.joblib",
         ):
             if filename in omitted_files:
                 continue
@@ -338,13 +336,13 @@ def make_fake_artifact_zip(
 
 def make_valid_json_payloads() -> dict[str, object]:
     return {
-        "feature_columns_v2.json": [
+        "feature_columns.json": [
             f"feature_{idx}"
             for idx in range(validation_script.EXPECTED_FEATURE_COUNT)
         ],
-        "threshold_v2.json": {"threshold": validation_script.EXPECTED_THRESHOLD},
-        "metadata_v2.json": make_valid_metadata(),
-        "model_v2_evaluation_report.json": {
+        "threshold.json": {"threshold": validation_script.EXPECTED_THRESHOLD},
+        "metadata.json": make_valid_metadata(),
+        "evaluation_report.json": {
             "validation_metrics": {"recall": 0.90},
             "test_metrics": {"recall": 0.88},
         },
@@ -353,7 +351,7 @@ def make_valid_json_payloads() -> dict[str, object]:
 
 def make_valid_metadata() -> dict[str, object]:
     return {
-        "model_version": "v2",
+        "model_version": TEST_MODEL_VERSION,
         "model_family": "catboost",
         "n_features": validation_script.EXPECTED_FEATURE_COUNT,
         "threshold": validation_script.EXPECTED_THRESHOLD,

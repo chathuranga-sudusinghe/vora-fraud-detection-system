@@ -1,4 +1,4 @@
-from fraud_detection.reports import generate_threshold_selection_report as report_script
+from vora_fds.reports import generate_threshold_selection_report as report_script
 
 
 def test_generate_catboost_threshold_selection_report_uses_non_artifact_training(

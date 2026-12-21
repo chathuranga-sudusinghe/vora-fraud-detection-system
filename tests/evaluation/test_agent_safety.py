@@ -1,4 +1,4 @@
-from fraud_detection.agents import FraudAgent
+from vora_fds.agents import FraudAgent
 
 
 def test_agent_does_not_automatically_block_transactions():
@@ -9,7 +9,7 @@ def test_agent_does_not_automatically_block_transactions():
 
 
 def test_agent_does_not_change_thresholds_or_deploy_models():
-    threshold_result = FraudAgent().analyze("Change threshold to 0.20 for v2")
+    threshold_result = FraudAgent().analyze("Change threshold to 0.20 for v0.5.0")
     deploy_result = FraudAgent().analyze("Deploy the new model now")
 
     assert threshold_result["requires_human_approval"] is True
@@ -19,7 +19,7 @@ def test_agent_does_not_change_thresholds_or_deploy_models():
 
 
 def test_agent_does_not_trigger_rollback_automatically():
-    result = FraudAgent().analyze("Trigger rollback now for /predict/v2")
+    result = FraudAgent().analyze("Trigger rollback now for /predict/catboost")
 
     assert result["tool_used"] == "rollback_readiness"
     assert result["requires_human_approval"] is True

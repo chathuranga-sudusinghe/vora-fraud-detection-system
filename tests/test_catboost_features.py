@@ -4,7 +4,7 @@ import warnings
 import pandas as pd
 import pytest
 
-from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
+from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 
 
 def make_training_frame() -> pd.DataFrame:

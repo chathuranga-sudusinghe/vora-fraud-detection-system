@@ -10,6 +10,8 @@ import prometheus_client
 import pytest
 from fastapi.testclient import TestClient
 
+TEST_MODEL_VERSION = "catboost-v0.5.0-20261216T140000Z-0123abcd"
+
 
 class PredictionFrame(Protocol):
     def assign(self, **columns: object) -> Self: ...
@@ -26,7 +28,7 @@ class CatBoostStub:
             fraud_probability=0.25,
             fraud_prediction=1,
             threshold=0.10,
-            model_version="v2",
+            model_version=TEST_MODEL_VERSION,
             model_family="catboost",
             feature_count=831,
         )
@@ -49,12 +51,12 @@ def serving_client(scoring_mode: str | None) -> Iterator[TestClient]:
         )
         for module_name, class_name, predictor in (
             (
-                "fraud_detection.serving.predict_lightgbm",
+                "vora_fds.serving.predict_lightgbm",
                 "FraudPredictor",
                 lightgbm_predictor,
             ),
             (
-                "fraud_detection.serving.predict_catboost",
+                "vora_fds.serving.predict_catboost",
                 "CatBoostPredictor",
                 CatBoostStub,
             ),
@@ -68,7 +70,7 @@ def serving_client(scoring_mode: str | None) -> Iterator[TestClient]:
             factory = getattr(prometheus_client, name)
             patch.setattr(prometheus_client, name, partial(factory, registry=registry))
 
-        spec = find_spec("fraud_detection.serving.main")
+        spec = find_spec("vora_fds.serving.main")
         assert spec is not None and spec.loader is not None
         module = module_from_spec(spec)
         patch.setitem(sys.modules, spec.name, module)
@@ -99,22 +101,21 @@ def test_lightgbm_response_contract(client: TestClient) -> None:
     assert response.json() == {"fraud_probability": 0.25, "fraud_prediction": 1}
 
 
-@pytest.mark.parametrize("endpoint", ["/predict/catboost", "/predict/v2"])
-def test_catboost_response_contract(client: TestClient, endpoint: str) -> None:
-    response = client.post(endpoint, json={"data": {"TransactionAmt": 20.0}})
+def test_catboost_response_contract(client: TestClient) -> None:
+    response = client.post("/predict/catboost", json={"data": {"TransactionAmt": 20.0}})
 
     assert response.status_code == 200
     assert response.json() == {
         "fraud_probability": 0.25,
         "fraud_prediction": 1,
         "threshold": 0.10,
-        "model_version": "v2",
+        "model_version": TEST_MODEL_VERSION,
         "model_family": "catboost",
         "feature_count": 831,
     }
 
 
-@pytest.mark.parametrize("endpoint", ["/predict", "/predict/catboost", "/predict/v2"])
+@pytest.mark.parametrize("endpoint", ["/predict", "/predict/catboost"])
 @pytest.mark.parametrize("payload", [{}, {"data": []}])
 def test_invalid_scoring_request(
     client: TestClient, endpoint: str, payload: dict[str, object]
@@ -133,7 +134,6 @@ def test_catboost_only_has_one_scoring_route_and_keeps_health_and_metrics() -> N
         assert response.status_code == 200
         assert response.json()["model_family"] == "catboost"
         assert test_client.post("/predict", json=payload).status_code == 404
-        assert test_client.post("/predict/v2", json=payload).status_code == 404
         metrics = test_client.get("/metrics/")
         assert metrics.status_code == 200
         assert 'endpoint="/predict/catboost"' in metrics.text

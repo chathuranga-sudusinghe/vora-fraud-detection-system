@@ -8,17 +8,16 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fraud_detection.data import run_batch_prediction, transform_test_batch
-from fraud_detection.serving.inference_pipeline import load_artifacts
-from fraud_detection.serving.model_bundles import (
-    LEGACY_CATBOOST_BUNDLE_FILES,
+from vora_fds.data import run_batch_prediction, transform_test_batch
+from vora_fds.serving.inference_pipeline import load_artifacts
+from vora_fds.serving.model_bundles import (
     LEGACY_LIGHTGBM_BUNDLE_FILES,
     LIGHTGBM_BUNDLE_FILES,
     lightgbm_bundle_paths,
 )
-from fraud_detection.serving.predict_catboost import CatBoostPredictor
-from fraud_detection.serving.predict_lightgbm import FraudPredictor
-from fraud_detection.serving.streaming.inference_pipeline import StreamingFraudScorer
+from vora_fds.serving.predict_catboost import CatBoostPredictor
+from vora_fds.serving.predict_lightgbm import FraudPredictor
+from vora_fds.serving.streaming.inference_pipeline import StreamingFraudScorer
 
 
 @pytest.fixture
@@ -26,10 +25,7 @@ def configured_bundle_root(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     legacy = tmp_path / "model_artifacts"
     legacy.mkdir()
-    for name in (
-        *LEGACY_LIGHTGBM_BUNDLE_FILES.values(),
-        *LEGACY_CATBOOST_BUNDLE_FILES.values(),
-    ):
+    for name in LEGACY_LIGHTGBM_BUNDLE_FILES.values():
         (legacy / name).touch()
     lightgbm = tmp_path / "artifacts/models/lightgbm"
     lightgbm.mkdir(parents=True)
@@ -37,14 +33,14 @@ def configured_bundle_root(monkeypatch, tmp_path):
     return lightgbm
 
 
-def test_unset_model_root_keeps_legacy_bundle_paths(monkeypatch, tmp_path):
+def test_unset_model_root_uses_default_bundle_paths(monkeypatch, tmp_path):
     monkeypatch.delenv("FDS_MODEL_ROOT", raising=False)
     monkeypatch.chdir(tmp_path)
 
     assert lightgbm_bundle_paths()["model"] == Path(
         "model_artifacts/fraud_lgbm_v1.joblib"
     )
-    assert CatBoostPredictor().artifact_dir == Path("model_artifacts")
+    assert CatBoostPredictor().artifact_dir == Path("artifacts/models/catboost")
 
 
 def test_configured_model_root_selects_both_canonical_bundle_paths(

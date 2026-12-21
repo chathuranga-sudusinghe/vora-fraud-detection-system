@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
 import pandas as pd
 
-from fraud_detection.serving import main as api_main
-from fraud_detection.serving.main import app
+from vora_fds.serving import main as api_main
+from vora_fds.serving.main import app
 
 client = TestClient(app)
 
@@ -103,7 +103,7 @@ def test_predict_catboost_endpoint_returns_catboost_contract(monkeypatch):
         "fraud_probability": 0.91,
         "fraud_prediction": 1,
         "threshold": 0.1,
-        "model_version": "v2",
+        "model_version": "catboost-v0.5.0-20261216T140000Z-0123abcd",
         "model_family": "catboost",
         "feature_count": 831,
     }
@@ -119,7 +119,7 @@ def test_predict_catboost_endpoint_logs_catboost_metadata_with_success_status(mo
     assert response.status_code == 200
     assert logged_events[-1] == {
         "endpoint": "/predict/catboost",
-        "model_version": "v2",
+        "model_version": "catboost-v0.5.0-20261216T140000Z-0123abcd",
         "model_family": "catboost",
         "status": "success",
         "fraud_probability": 0.91,
@@ -161,7 +161,7 @@ class FakePredictorV2:
                 "fraud_probability": [0.91],
                 "fraud_prediction": [1],
                 "threshold": [0.10],
-                "model_version": ["v2"],
+                "model_version": ["catboost-v0.5.0-20261216T140000Z-0123abcd"],
                 "model_family": ["catboost"],
                 "feature_count": [831],
             }
@@ -170,7 +170,7 @@ class FakePredictorV2:
 
 class FailingPredictorV2:
     def predict(self, input_df):
-        raise RuntimeError("simulated v2 failure")
+        raise RuntimeError("simulated CatBoost failure")
 
 
 class FailingPredictorV1:

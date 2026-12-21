@@ -1,4 +1,4 @@
-from fraud_detection.reports import generate_deep_learning_baseline_report as report_script
+from vora_fds.reports import generate_deep_learning_baseline_report as report_script
 
 
 def test_generate_deep_learning_baseline_report_handles_trained_summary(

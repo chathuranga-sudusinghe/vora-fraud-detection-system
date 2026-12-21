@@ -39,7 +39,7 @@ offline = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["fraud_detection", "fraud_detection.*", "ml", "ml.training"]
+include = ["vora_fds", "vora_fds.*", "fraud_detection", "fraud_detection.features", "ml", "ml.training"]
 namespaces = false
 
 [tool.ruff]

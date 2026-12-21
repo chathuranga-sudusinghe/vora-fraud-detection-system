@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import fraud_detection.training.train_lightgbm_candidate as lightgbm_candidate_module
-from fraud_detection.training.train_lightgbm_candidate import fit_lightgbm_candidate
+import vora_fds.training.train_lightgbm_candidate as lightgbm_candidate_module
+from vora_fds.training.train_lightgbm_candidate import fit_lightgbm_candidate
 
 
 def test_fit_lightgbm_candidate_default_does_not_set_scale_pos_weight(monkeypatch):

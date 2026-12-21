@@ -2,8 +2,8 @@ import builtins
 
 import pytest
 
-import fraud_detection.experiments.catboost_tuning as catboost_tuning
-from fraud_detection.experiments.catboost_tuning import (
+import vora_fds.experiments.catboost_tuning as catboost_tuning
+from vora_fds.experiments.catboost_tuning import (
     build_catboost_policy_rows,
     generate_catboost_tuning_candidates,
     get_catboost_availability,

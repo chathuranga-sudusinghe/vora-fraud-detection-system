@@ -1,4 +1,4 @@
-from fraud_detection.reports import generate_model_family_comparison_report as report_script
+from vora_fds.reports import generate_model_family_comparison_report as report_script
 
 
 def test_generate_catboost_model_family_comparison_report_is_non_artifact_workflow(

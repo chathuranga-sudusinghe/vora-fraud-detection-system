@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import fraud_detection.experiments.deep_learning_baseline as dl_baseline
-from fraud_detection.experiments.deep_learning_baseline import (
+import vora_fds.experiments.deep_learning_baseline as dl_baseline
+from vora_fds.experiments.deep_learning_baseline import (
     build_tabular_mlp,
     get_torch_availability,
     prepare_mlp_feature_matrices,

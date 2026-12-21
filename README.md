@@ -86,8 +86,8 @@ The [test suite](tests/) includes API, feature and artifact contract, model work
 
 | Path | Purpose |
 | --- | --- |
-| `src/fraud_detection/serving/` | FastAPI, streaming, prediction, and runtime metrics |
-| `src/fraud_detection/` | Installed data, training, evaluation, bundle, and reporting modules |
+| `src/vora_fds/serving/` | FastAPI, streaming, prediction, and runtime metrics |
+| `src/vora_fds/` | Installed data, training, evaluation, bundle, and reporting modules |
 | `src/ml/training/` | Legacy serialized transformer import compatibility |
 | `configs/`, `lakehouse/` | Configuration and data stages |
 | `artifacts/models/`, `artifacts/metrics/`, `model_artifacts/` | New serving bundles, writable metrics, and legacy bundles |

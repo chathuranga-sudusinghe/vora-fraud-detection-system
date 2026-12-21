@@ -10,7 +10,7 @@ from pathlib import Path
 import pyarrow.parquet as pq
 import pytest
 
-from fraud_detection.data import publish_transaction_snapshot as snapshot
+from vora_fds.data import publish_transaction_snapshot as snapshot
 
 
 @pytest.fixture
@@ -165,7 +165,7 @@ def test_replay_preserves_the_original_and_keys_rule_and_source_changes(
     assert committed == manifest_path.read_bytes()
     assert hashlib.sha256(parquet.read_bytes()).hexdigest() == original_checksum
     assert json.loads(committed)["output"]["sha256"] == original_checksum
-    assert publish(source, output, source_version="v2") != manifest_path
+    assert publish(source, output, source_version="source-revision-2") != manifest_path
     monkeypatch.setattr(snapshot, "RULES_VERSION", snapshot.RULES_VERSION + 1)
     assert publish(source, output) != manifest_path
 

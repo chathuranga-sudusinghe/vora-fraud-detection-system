@@ -10,7 +10,7 @@ The `v0.5.0` rollback baseline uses a single CatBoost bundle and the
 `POST /predict/catboost` scoring route. Kafka and Airflow
 integration belong to the [v1.0.0 delivery plan](../planning/mvp-plan.md#delivery-sequence).
 
-The default local stack runs the FastAPI service at `fraud_detection.serving.main:app`.
+The default local stack runs the FastAPI service at `vora_fds.serving.main:app`.
 Enable the optional `integration` profile to start the local Kafka broker and UI.
 
 See the [v1.0.0 event processing and orchestration plan](../planning/event-processing-and-orchestration.md) for the future Kafka and Airflow integration.
@@ -22,17 +22,17 @@ WSL and run the commands from the repository root with the committed `uv.lock`.
 
 For a clean rebuild, deactivate the old environment and move it into the
 repository's ignored `tmp/` directory before creating the new one. If `.venv`
-is already set up with the `(FDS)` prompt, start at `uv sync`.
+is already set up, start at `uv sync`.
 
 ```bash
-uv venv --python 3.12 --prompt FDS .venv
+uv venv --python 3.12 --prompt vora-fds .venv
 uv sync --locked --python 3.12
 source .venv/bin/activate
 python --version
 uv pip check --python .venv/bin/python
 ```
 
-The Bash prompt displays `(FDS)` after activation. The default install includes
+The Bash prompt displays `(vora-fds)` after activating an environment created with this command. The default install includes
 pytest, Ruff, and mypy. Use `uv sync --locked --python 3.12 --group offline` when
 the authorized workflow needs Parquet preparation or XGBoost comparison tooling.
 The Owner's full pytest suite also needs this group for its Parquet checks.
@@ -48,10 +48,10 @@ under the repository's ignored `tmp/` directory.
   set -euo pipefail
   git check-ignore -v -- tmp/example
   mkdir -p tmp
-  fds_check_dir="$(mktemp -d "$PWD/tmp/issue-99-install.XXXXXX")"
+  fds_check_dir="$(mktemp -d "$PWD/tmp/issue-122-install.XXXXXX")"
   mkdir -p "$fds_check_dir/source" "$fds_check_dir/scratch"
   tar --exclude='__pycache__' --exclude='*.egg-info' -cf - \
-    pyproject.toml uv.lock README.md LICENSE src/fraud_detection src/ml \
+    pyproject.toml uv.lock README.md LICENSE src/vora_fds src/fraud_detection src/ml \
     | tar -xf - -C "$fds_check_dir/source"
 
   export UV_PROJECT_ENVIRONMENT="$fds_check_dir/.venv"
@@ -64,27 +64,38 @@ under the repository's ignored `tmp/` directory.
 
   cd "$fds_check_dir"
   "$UV_PROJECT_ENVIRONMENT/bin/python" -I -B - <<'PY'
+from importlib.metadata import distribution
 from importlib.util import find_spec
 from pathlib import Path
 import sys
 
-from fraud_detection.features.catboost_features import CatBoostFeatureTransformer
-from fraud_detection.features.lightgbm_features import FraudFeatureEngineeringEngine
+from fraud_detection.features.catboost_features import (
+    CatBoostFeatureTransformer as PreviousCatBoost,
+)
+from fraud_detection.features.lightgbm_features import (
+    FraudFeatureEngineeringEngine as PreviousLightGBM,
+)
+from vora_fds.features.catboost_features import CatBoostFeatureTransformer
+from vora_fds.features.lightgbm_features import FraudFeatureEngineeringEngine
 from ml.training.feature_engineering import FraudFeatureEngineeringEngine as LegacyLightGBM
-from ml.training.feature_engineering_v2 import FeatureEngineeringV2
 
 assert sys.version_info[:2] == (3, 12)
+assert distribution("vora-fraud-detection-system").metadata["Name"] == "vora-fraud-detection-system"
 for name in (
-    "fraud_detection.serving.main",
-    "fraud_detection.serving.streaming.consumer",
-    "fraud_detection.bundles.create_catboost_bundle",
+    "vora_fds.serving.main",
+    "vora_fds.serving.streaming.consumer",
+    "vora_fds.bundles.create_catboost_bundle",
+    "vora_fds.data.publish_transaction_snapshot",
+    "vora_fds.data.process_test_batch",
+    "vora_fds.data.transform_test_batch",
+    "vora_fds.data.run_batch_prediction",
 ):
     spec = find_spec(name)
     assert spec and spec.origin and "site-packages" in Path(spec.origin).parts, name
 
-assert LegacyLightGBM is FraudFeatureEngineeringEngine
-assert FeatureEngineeringV2 is CatBoostFeatureTransformer
-print("Python 3.12, installed entry points, and both rollback imports verified")
+assert LegacyLightGBM is PreviousLightGBM is FraudFeatureEngineeringEngine
+assert PreviousCatBoost is CatBoostFeatureTransformer
+print("Python 3.12, installed entry points, and legacy transformer imports verified")
 PY
 )
 ```
@@ -97,7 +108,7 @@ Run the same checks as CI from the repository root with the locked environment.
 uv run --locked python -c 'from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer'
 uv run --locked ruff check tests/test_api_contract.py
 uv run --locked ruff format --check tests/test_api_contract.py
-MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/fraud_detection/serving/main.py tests/test_api_contract.py
+MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/vora_fds/serving/main.py tests/test_api_contract.py
 uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py tests/test_model_bundle_paths.py tests/test_predict_catboost.py
 ```
 
@@ -143,12 +154,10 @@ columns, threshold, and metadata files
 before loading a model or transformer. Batch jobs check before reading data or
 writing outputs. CatBoost checks its bundle on the first scoring request, so
 `/health` can still report that the API is running while CatBoost scoring
-returns an error. A configured root disables legacy fallback for both models.
+returns an error. A configured root selects the canonical bundle layout for both models.
 
-While the variable is unset, LightGBM still reads `model_artifacts/`. CatBoost
-retains its existing selection rule, using `artifacts/models/catboost/` when
-that directory exists and `model_artifacts/` otherwise. Verify compatibility
-before retiring legacy mounts or bundles.
+With the variable unset, LightGBM reads `model_artifacts/` and CatBoost reads
+`artifacts/models/catboost/`.
 
 ### Prepare a fresh CatBoost rollback candidate
 
@@ -173,7 +182,7 @@ Create both files from `lakehouse/raw/` with the split command, which also
 requires a clean source checkout and the `offline` dependency group:
 
 ```bash
-uv run --no-sync python -B -m fraud_detection.data.create_catboost_splits
+uv run --no-sync python -B -m vora_fds.data.create_catboost_splits
 ```
 
 It reads both inputs from `lakehouse/raw/`, joins the transaction and identity
@@ -197,7 +206,7 @@ the historical training device. Use `--device CPU` for an approved CPU run
 and record the change. The app uses CPU for inference.
 
 ```bash
-uv run --no-sync python -B -m fraud_detection.bundles.create_catboost_bundle
+uv run --no-sync python -B -m vora_fds.bundles.create_catboost_bundle
 ```
 
 This command requires a clean source checkout. It fits preprocessing on
@@ -220,7 +229,7 @@ under `artifacts/models/` and publishes them as
 The evaluation report records Test as pending. The Owner can verify the
 candidate's internal consistency, checksums, load compatibility, and serialized
 feature order with
-`python -m fraud_detection.bundles.validate_catboost_bundle --artifact-dir "$BUNDLE_DIR"`,
+`python -m vora_fds.bundles.validate_catboost_bundle --artifact-dir "$BUNDLE_DIR"`,
 where `BUNDLE_DIR` is the directory containing that manifest.
 Separately compare the manifest's source revision and input SHA-256s with the
 approved run record.
@@ -276,7 +285,7 @@ checkout's storage and does not provide independent recovery if that storage
 is lost.
 
 ```bash
-.venv/bin/python -B -m fraud_detection.bundles.backup_catboost_bundle
+.venv/bin/python -B -m vora_fds.bundles.backup_catboost_bundle
 ```
 
 ### Restore and verify CPU inference
@@ -300,7 +309,7 @@ mv -T -- "$bundle" "$bundle.original" &&
 mkdir -m 700 -- "$bundle" &&
 cp -a -- "$backup/." "$bundle/" &&
 (cd "$bundle" && sha256sum --strict -c ../../../docs/evidence/v0.5.0-catboost.sha256) &&
-.venv/bin/python -B -m fraud_detection.bundles.validate_catboost_bundle --artifact-dir "$bundle" &&
+.venv/bin/python -B -m vora_fds.bundles.validate_catboost_bundle --artifact-dir "$bundle" &&
 FDS_V050_MODEL_VERSION="$model" docker compose -f compose.v050.yaml up --build --force-recreate --wait
 ```
 

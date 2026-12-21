@@ -5,8 +5,8 @@ import joblib
 import pandas as pd
 import pytest
 
-from fraud_detection.serving.predict_lightgbm import FraudPredictor
-from fraud_detection.features.lightgbm_features import FraudFeatureEngineeringEngine
+from vora_fds.serving.predict_lightgbm import FraudPredictor
+from vora_fds.features.lightgbm_features import FraudFeatureEngineeringEngine
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]

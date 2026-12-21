@@ -16,5 +16,5 @@ RUN uv sync --locked --no-dev --no-editable --no-cache --no-python-downloads \
 
 EXPOSE 8000
 
-CMD ["uvicorn", "fraud_detection.serving.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "vora_fds.serving.main:app", "--host", "0.0.0.0", "--port", "8000"]
 

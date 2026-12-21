@@ -1,1 +1,1 @@
-"""Data preparation and model training workflows."""
+"""Compatibility package for previously serialized transformers."""
