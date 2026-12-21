@@ -75,8 +75,12 @@ def create_catboost_splits(
     directory = _output_directory(output_dir)
     revision = _clean_source_revision()
     sources = {
-        "transaction": resolve_pipeline_input(PROJECT_ROOT, LAKEHOUSE_RAW_DIR, transaction_path),
-        "identity": resolve_pipeline_input(PROJECT_ROOT, LAKEHOUSE_RAW_DIR, identity_path),
+        "transaction": resolve_pipeline_input(
+            PROJECT_ROOT, LAKEHOUSE_RAW_DIR, transaction_path
+        ),
+        "identity": resolve_pipeline_input(
+            PROJECT_ROOT, LAKEHOUSE_RAW_DIR, identity_path
+        ),
     }
     source_sha256 = {name: _sha256(path) for name, path in sources.items()}
 
@@ -137,10 +141,14 @@ def create_catboost_splits(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--transaction-path", type=Path, default=LAKEHOUSE_RAW_DIR / "train_transaction.parquet"
+        "--transaction-path",
+        type=Path,
+        default=LAKEHOUSE_RAW_DIR / "train_transaction.parquet",
     )
     parser.add_argument(
-        "--identity-path", type=Path, default=LAKEHOUSE_RAW_DIR / "train_identity.parquet"
+        "--identity-path",
+        type=Path,
+        default=LAKEHOUSE_RAW_DIR / "train_identity.parquet",
     )
     parser.add_argument(
         "--output-dir", type=Path, default=LAKEHOUSE_SPLITS_DIR / "catboost"

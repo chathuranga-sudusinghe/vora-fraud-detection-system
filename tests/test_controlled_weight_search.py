@@ -1,4 +1,5 @@
 import math
+from typing import ClassVar
 
 import numpy as np
 import pandas as pd
@@ -57,7 +58,9 @@ def test_controlled_weight_search_trains_one_candidate_per_weight(monkeypatch):
             [0.10 + offset, 0.70 + offset]
         )
 
-    monkeypatch.setattr(weight_search, "fit_lightgbm_candidate", fake_fit_lightgbm_candidate)
+    monkeypatch.setattr(
+        weight_search, "fit_lightgbm_candidate", fake_fit_lightgbm_candidate
+    )
 
     summary = run_controlled_weight_search_experiment(
         candidate_weights=[1.0, 3.0],
@@ -76,8 +79,8 @@ def test_controlled_weight_search_trains_one_candidate_per_weight(monkeypatch):
 
 
 class FakeTransformer:
-    categorical_columns_ = []
-    feature_names_ = ["feature"]
+    categorical_columns_: ClassVar[list[str]] = []
+    feature_names_: ClassVar[list[str]] = ["feature"]
 
     def fit_transform(self, X):
         return X[["feature"]].copy()
@@ -92,7 +95,9 @@ class FakeModel:
 
     def predict_proba(self, X):
         probabilities = self.probabilities[: len(X)]
-        return np.array([[1 - probability, probability] for probability in probabilities])
+        return np.array(
+            [[1 - probability, probability] for probability in probabilities]
+        )
 
 
 def _synthetic_splits():

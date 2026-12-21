@@ -46,15 +46,15 @@ def find_optimal_threshold(
 
     # Align arrays (thresholds shorter by 1 compared to precision/recall)
     precision = precision[:-1]
-    recall = recall[:-1]     # thresholds already length n-1, matching trimmed precision/recall
+    recall = recall[
+        :-1
+    ]  # thresholds already length n-1, matching trimmed precision/recall
 
     # --- Filter thresholds satisfying recall constraint ---
     valid_idx = np.flatnonzero(recall >= target_recall)
 
     if valid_idx.size == 0:
-        raise ValueError(
-            f"No threshold satisfies target_recall >= {target_recall}"
-        )
+        raise ValueError(f"No threshold satisfies target_recall >= {target_recall}")
 
     # --- Select threshold with highest precision among valid candidates ---
     valid_precisions = precision[valid_idx]

@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List
+from typing import Any
 
 from vora_fds.agents.schemas import ToolResult
-
 
 VALID_TOOLS = {
     "fraud_risk_analysis",
@@ -14,7 +13,7 @@ VALID_TOOLS = {
 }
 
 
-def extract_tool_arguments(user_input: str) -> Dict[str, Any]:
+def extract_tool_arguments(user_input: str) -> dict[str, Any]:
     text = user_input or ""
     lowered = text.lower()
 
@@ -23,11 +22,18 @@ def extract_tool_arguments(user_input: str) -> Dict[str, Any]:
         text,
         flags=re.IGNORECASE,
     )
-    transaction_ids.extend(re.findall(r"\b(?:TX|txn)[-_]?\d+\b", text, flags=re.IGNORECASE))
+    transaction_ids.extend(
+        re.findall(r"\b(?:TX|txn)[-_]?\d+\b", text, flags=re.IGNORECASE)
+    )
 
     date_ranges = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", text)
     model_versions = sorted(set(re.findall(r"\bv(?:1|0\.5\.0)\b", lowered)))
-    thresholds = [float(value) for value in re.findall(r"threshold\s*(?:=|to|at|:)?\s*(0?\.\d+|1(?:\.0+)?)", lowered)]
+    thresholds = [
+        float(value)
+        for value in re.findall(
+            r"threshold\s*(?:=|to|at|:)?\s*(0?\.\d+|1(?:\.0+)?)", lowered
+        )
+    ]
     risk_categories = [
         category
         for category in ("low", "medium", "high", "critical")
@@ -44,7 +50,7 @@ def extract_tool_arguments(user_input: str) -> Dict[str, Any]:
     }
 
 
-def run_tool(name: str, arguments: Dict[str, Any], *, fail: bool = False) -> ToolResult:
+def run_tool(name: str, arguments: dict[str, Any], *, fail: bool = False) -> ToolResult:
     if name not in VALID_TOOLS:
         return ToolResult(
             name="none",

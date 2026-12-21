@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import pandas as pd
 
 import vora_fds.experiments.final_policy_validation as final_validation
@@ -126,7 +128,10 @@ def test_final_policy_validation_is_non_artifact_workflow(monkeypatch):
     monkeypatch.setattr(
         final_validation,
         "fit_lightgbm_candidate",
-        lambda **kwargs: (FakeModel([0.05, 0.80, 0.30, 0.90]), [0.05, 0.80, 0.30, 0.90]),
+        lambda **kwargs: (
+            FakeModel([0.05, 0.80, 0.30, 0.90]),
+            [0.05, 0.80, 0.30, 0.90],
+        ),
     )
 
     summary = run_final_policy_validation()
@@ -171,8 +176,8 @@ def _trained_candidate(
 
 
 class FakeTransformer:
-    categorical_columns_ = []
-    feature_names_ = ["feature"]
+    categorical_columns_: ClassVar[list[str]] = []
+    feature_names_: ClassVar[list[str]] = ["feature"]
 
     def fit_transform(self, X):
         return X[["feature"]].copy()
@@ -189,7 +194,9 @@ class FakeModel:
         import numpy as np
 
         probabilities = self.probabilities[: len(X)]
-        return np.array([[1 - probability, probability] for probability in probabilities])
+        return np.array(
+            [[1 - probability, probability] for probability in probabilities]
+        )
 
 
 def _synthetic_splits():

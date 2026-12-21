@@ -20,10 +20,14 @@ def _read_checksums(record: str) -> dict[str, str]:
     for line in record.splitlines():
         digest, _, name = line.partition("  ")
         if not re.fullmatch(r"[0-9a-f]{64}", digest) or name in checksums:
-            raise ValueError("Invalid or duplicate entry in the release checksum record.")
+            raise ValueError(
+                "Invalid or duplicate entry in the release checksum record."
+            )
         checksums[name] = digest
     if checksums.keys() != {*CATBOOST_BUNDLE_FILES.values(), "manifest.json"}:
-        raise ValueError("The release checksum record must list the seven bundle files.")
+        raise ValueError(
+            "The release checksum record must list the seven bundle files."
+        )
     return checksums
 
 

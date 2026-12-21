@@ -80,7 +80,9 @@ def _create():
     )
 
 
-@pytest.mark.parametrize("directory", ["tmp", "lakehouse/external", "lakehouse/curated"])
+@pytest.mark.parametrize(
+    "directory", ["tmp", "lakehouse/external", "lakehouse/curated"]
+)
 def test_command_rejects_inputs_outside_raw(monkeypatch, tmp_path, directory):
     monkeypatch.setattr(split_script, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(split_script, "_clean_source_revision", lambda: "a" * 40)

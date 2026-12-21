@@ -52,10 +52,7 @@ def run_training_pipeline(
     if candidate_root.resolve() != candidate_root:
         raise ValueError("LightGBM candidate root must not use symlinks.")
     artifact_dir = artifact_dir.absolute()
-    if (
-        artifact_dir.resolve() != artifact_dir
-        or artifact_dir.parent != candidate_root
-    ):
+    if artifact_dir.resolve() != artifact_dir or artifact_dir.parent != candidate_root:
         raise ValueError(f"Use a new run directory under {candidate_root}.")
     # Reserve a unique run directory before training. Existing bundles cannot be overwritten.
     artifact_dir.mkdir(parents=True, exist_ok=False)
@@ -70,18 +67,20 @@ def run_training_pipeline(
     # 2️⃣ Model Training
     # --------------------------
 
-    model, y_prob = train_lightgbm(    # "return model, y_prob" From ml\training\train_lgbm.py 
-        X_train,
-        y_train,
-        X_val,
-        y_val,
-        categorical_cols=transformer.categorical_cols,
+    model, y_prob = (
+        train_lightgbm(  # "return model, y_prob" From ml\training\train_lgbm.py
+            X_train,
+            y_train,
+            X_val,
+            y_val,
+            categorical_cols=transformer.categorical_cols,
+        )
     )
 
     # --------------------------
     # 3️⃣ Threshold Optimization
     # --------------------------
-    optimal_threshold = find_optimal_threshold(   # "return thresholds[best_idx]" from ml\utils\threshold.py
+    optimal_threshold = find_optimal_threshold(  # "return thresholds[best_idx]" from ml\utils\threshold.py
         y_true=y_val.to_numpy(),
         y_proba=y_prob,
         target_recall=0.95,
@@ -90,17 +89,17 @@ def run_training_pipeline(
     # --------------------------
     # 4️⃣ Evaluation (Evaluate model using optimal threshold)
     # --------------------------
-    metrics = evaluate_model(     # "return {"roc_auc": roc_auc, "accuracy": accuracy, ......}" from src/vora_fds/evaluation/evaluate.py
+    metrics = evaluate_model(  # "return {"roc_auc": roc_auc, "accuracy": accuracy, ......}" from src/vora_fds/evaluation/evaluate.py
         y_true=y_val,
         y_proba=pd.Series(y_prob, index=y_val.index),
         threshold=optimal_threshold,
-)
+    )
     # --------------------------
     # 5️⃣ Save Artifacts
     # --------------------------
     joblib.dump(model, artifact_dir / "model.joblib")
     joblib.dump(transformer, artifact_dir / "feature_transformer.joblib")
-    
+
     metadata = {
         "model_family": "lightgbm",
         "model_version": artifact_dir.name,
@@ -160,7 +159,12 @@ def main(*, split_cutoff_day: int | None = None) -> Path:
     split_dir = project_root / "lakehouse" / "splits"
     split_inputs = {}
     frames = {}
-    for filename in ("X_train.parquet", "X_val.parquet", "y_train.parquet", "y_val.parquet"):
+    for filename in (
+        "X_train.parquet",
+        "X_val.parquet",
+        "y_train.parquet",
+        "y_val.parquet",
+    ):
         path = split_dir / filename
         frame, digest = read_split(path)
         frames[path.stem] = frame

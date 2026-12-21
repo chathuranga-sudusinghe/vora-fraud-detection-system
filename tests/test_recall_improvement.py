@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -83,7 +85,9 @@ def test_recall_improvement_experiment_compares_baseline_and_weighted(
             return FakeModel([0.05, 0.80]), np.array([0.10, 0.70])
         return FakeModel([0.30, 0.85]), np.array([0.30, 0.80])
 
-    monkeypatch.setattr(recall_experiment, "fit_lightgbm_candidate", fake_fit_lightgbm_candidate)
+    monkeypatch.setattr(
+        recall_experiment, "fit_lightgbm_candidate", fake_fit_lightgbm_candidate
+    )
 
     summary = run_recall_improvement_experiment()
 
@@ -98,8 +102,8 @@ def test_recall_improvement_experiment_compares_baseline_and_weighted(
 
 
 class FakeTransformer:
-    categorical_columns_ = []
-    feature_names_ = ["feature"]
+    categorical_columns_: ClassVar[list[str]] = []
+    feature_names_: ClassVar[list[str]] = ["feature"]
 
     def fit_transform(self, X):
         return X[["feature"]].copy()
@@ -114,7 +118,9 @@ class FakeModel:
 
     def predict_proba(self, X):
         probabilities = self.probabilities[: len(X)]
-        return np.array([[1 - probability, probability] for probability in probabilities])
+        return np.array(
+            [[1 - probability, probability] for probability in probabilities]
+        )
 
 
 def _synthetic_splits():

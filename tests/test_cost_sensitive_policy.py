@@ -21,9 +21,27 @@ def test_build_cost_sensitive_policy_rows_flattens_candidate_thresholds():
 
 def test_select_best_policy_respects_alert_rate_then_maximizes_recall():
     rows = [
-        _policy_row(scale_pos_weight=1.0, recall=0.60, precision=0.70, f1_score=0.64, alert_rate=0.04),
-        _policy_row(scale_pos_weight=3.0, recall=0.75, precision=0.55, f1_score=0.63, alert_rate=0.05),
-        _policy_row(scale_pos_weight=5.0, recall=0.90, precision=0.30, f1_score=0.45, alert_rate=0.12),
+        _policy_row(
+            scale_pos_weight=1.0,
+            recall=0.60,
+            precision=0.70,
+            f1_score=0.64,
+            alert_rate=0.04,
+        ),
+        _policy_row(
+            scale_pos_weight=3.0,
+            recall=0.75,
+            precision=0.55,
+            f1_score=0.63,
+            alert_rate=0.05,
+        ),
+        _policy_row(
+            scale_pos_weight=5.0,
+            recall=0.90,
+            precision=0.30,
+            f1_score=0.45,
+            alert_rate=0.12,
+        ),
     ]
 
     selected = select_best_cost_sensitive_policy(rows, max_alert_rate=0.05)
@@ -34,8 +52,20 @@ def test_select_best_policy_respects_alert_rate_then_maximizes_recall():
 
 def test_select_best_policy_tie_breaks_on_precision_then_f1():
     rows = [
-        _policy_row(scale_pos_weight=3.0, recall=0.70, precision=0.50, f1_score=0.58, alert_rate=0.04),
-        _policy_row(scale_pos_weight=5.0, recall=0.70, precision=0.60, f1_score=0.55, alert_rate=0.04),
+        _policy_row(
+            scale_pos_weight=3.0,
+            recall=0.70,
+            precision=0.50,
+            f1_score=0.58,
+            alert_rate=0.04,
+        ),
+        _policy_row(
+            scale_pos_weight=5.0,
+            recall=0.70,
+            precision=0.60,
+            f1_score=0.55,
+            alert_rate=0.04,
+        ),
     ]
 
     selected = select_best_cost_sensitive_policy(rows, max_alert_rate=0.05)
@@ -44,7 +74,15 @@ def test_select_best_policy_tie_breaks_on_precision_then_f1():
 
 
 def test_select_best_policy_returns_none_when_no_policy_meets_alert_limit():
-    rows = [_policy_row(scale_pos_weight=1.0, recall=0.80, precision=0.40, f1_score=0.53, alert_rate=0.08)]
+    rows = [
+        _policy_row(
+            scale_pos_weight=1.0,
+            recall=0.80,
+            precision=0.40,
+            f1_score=0.53,
+            alert_rate=0.08,
+        )
+    ]
 
     assert select_best_cost_sensitive_policy(rows, max_alert_rate=0.05) is None
 
@@ -55,7 +93,15 @@ def test_select_best_policy_rejects_invalid_alert_rate_limit():
 
 
 def test_evaluate_cost_sensitive_policies_reports_each_constraint():
-    rows = [_policy_row(scale_pos_weight=1.0, recall=0.80, precision=0.40, f1_score=0.53, alert_rate=0.08)]
+    rows = [
+        _policy_row(
+            scale_pos_weight=1.0,
+            recall=0.80,
+            precision=0.40,
+            f1_score=0.53,
+            alert_rate=0.08,
+        )
+    ]
 
     evaluations = evaluate_cost_sensitive_policies(
         rows,

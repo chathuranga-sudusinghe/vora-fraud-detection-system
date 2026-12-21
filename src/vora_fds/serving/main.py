@@ -98,7 +98,9 @@ def predict(transaction: TransactionInput):
     start_time = time.time()
     metric_labels = {
         **LIGHTGBM_METRIC_LABELS,
-        "model_version": getattr(predictor, "model_version", LEGACY_LIGHTGBM_MODEL_VERSION),
+        "model_version": getattr(
+            predictor, "model_version", LEGACY_LIGHTGBM_MODEL_VERSION
+        ),
     }
 
     try:

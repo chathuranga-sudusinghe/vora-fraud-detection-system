@@ -172,9 +172,13 @@ def batch_bundle(request, monkeypatch, tmp_path):
         path.touch()
     model_bytes = b"synthetic model file used by a load stub"
     paths["model"].write_bytes(model_bytes)
-    paths["feature_columns"].write_text(json.dumps(["amount", "hour"]), encoding="utf-8")
+    paths["feature_columns"].write_text(
+        json.dumps(["amount", "hour"]), encoding="utf-8"
+    )
     if "metadata" in paths:
-        paths["metadata"].write_text(json.dumps({"model_version": version}), encoding="utf-8")
+        paths["metadata"].write_text(
+            json.dumps({"model_version": version}), encoding="utf-8"
+        )
     return paths, version, model_bytes
 
 
@@ -198,7 +202,9 @@ def test_batch_manifest_identifies_the_loaded_model(batch_bundle, monkeypatch):
     monkeypatch.setattr(joblib, "load", load_stub)
     monkeypatch.setattr(pd, "read_parquet", lambda path: frame)
     monkeypatch.setattr(
-        pd.DataFrame, "to_parquet", lambda self, path, **kwargs: predictions.append(self)
+        pd.DataFrame,
+        "to_parquet",
+        lambda self, path, **kwargs: predictions.append(self),
     )
     monkeypatch.setattr(
         run_batch_prediction,
@@ -211,7 +217,9 @@ def test_batch_manifest_identifies_the_loaded_model(batch_bundle, monkeypatch):
     assert len(predictions) == 1
     assert predictions[0]["fraud_probability"].tolist() == [0.75]
     [(manifest, directory)] = manifests
-    assert directory == run_batch_prediction.PROJECT_ROOT / "artifacts" / "runs" / run_id
+    assert (
+        directory == run_batch_prediction.PROJECT_ROOT / "artifacts" / "runs" / run_id
+    )
     assert manifest.outputs["model_path"] == str(paths["model"])
     assert manifest.outputs["model_version"] == version
     assert manifest.outputs["model_sha256"] == sha256(model_bytes).hexdigest()
@@ -223,7 +231,9 @@ def test_batch_rejects_missing_configured_model_version(batch_bundle, monkeypatc
     paths["metadata"].write_text("{}", encoding="utf-8")
 
     def unexpected(*args, **kwargs):
-        pytest.fail("Missing model version must stop the batch before data or model I/O.")
+        pytest.fail(
+            "Missing model version must stop the batch before data or model I/O."
+        )
 
     monkeypatch.setattr(pd, "read_parquet", unexpected)
     monkeypatch.setattr(joblib, "load", unexpected)
@@ -234,13 +244,33 @@ def test_batch_rejects_missing_configured_model_version(batch_bundle, monkeypatc
 @pytest.mark.parametrize(
     ("columns", "bundle_columns", "booster_columns", "error"),
     [
-        (["hour", "amount"], ["amount", "hour"], ["amount", "hour"], "Curated batch columns"),
+        (
+            ["hour", "amount"],
+            ["amount", "hour"],
+            ["amount", "hour"],
+            "Curated batch columns",
+        ),
         (["amount"], ["amount", "hour"], ["amount", "hour"], "Curated batch columns"),
-        (["amount", "hour", "extra"], ["amount", "hour"], ["amount", "hour"], "Curated batch columns"),
-        (["amount", "amount"], ["amount", "hour"], ["amount", "hour"], "Curated batch columns"),
+        (
+            ["amount", "hour", "extra"],
+            ["amount", "hour"],
+            ["amount", "hour"],
+            "Curated batch columns",
+        ),
+        (
+            ["amount", "amount"],
+            ["amount", "hour"],
+            ["amount", "hour"],
+            "Curated batch columns",
+        ),
         (["amount", "hour"], ["amount", "amount"], ["amount", "hour"], "unique names"),
         (["amount", "hour"], ["amount", 1], ["amount", "hour"], "unique names"),
-        (["amount", "hour"], ["amount", "hour"], ["hour", "amount"], "booster feature names"),
+        (
+            ["amount", "hour"],
+            ["amount", "hour"],
+            ["hour", "amount"],
+            "booster feature names",
+        ),
     ],
 )
 def test_batch_rejects_invalid_feature_order_before_prediction_or_writes(

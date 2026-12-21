@@ -112,9 +112,9 @@ jobs:
         if: steps.scope.outputs.run_heavy == 'true'
         run: |
           uv run --locked python -c 'from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer'
-          uv run --locked ruff check tests/integration/test_api_contract.py
-          uv run --locked ruff format --check tests/integration/test_api_contract.py
-          MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/vora_fds/serving/main.py tests/integration/test_api_contract.py
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check src tests
+          uv run --no-sync mypy
           uv run --no-sync python -I -B scripts/run_ci_tests.py
 
       - name: Build API and streaming images

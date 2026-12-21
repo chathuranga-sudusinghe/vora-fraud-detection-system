@@ -24,13 +24,17 @@ def test_rejects_invalid_candidate_destination_before_preprocessing(
     def unexpected_preprocessing():
         pytest.fail("Candidate destination must be checked before preprocessing.")
 
-    monkeypatch.setattr(trainer, "FraudFeatureEngineeringEngine", unexpected_preprocessing)
+    monkeypatch.setattr(
+        trainer, "FraudFeatureEngineeringEngine", unexpected_preprocessing
+    )
     if destination == "outside":
         artifact_dir = candidate_root.parent / "outside"
     else:
         artifact_dir = candidate_root / "run"
         if destination == "symlink":
-            candidate_root.parent.symlink_to(candidate_root.parent.parent, target_is_directory=True)
+            candidate_root.parent.symlink_to(
+                candidate_root.parent.parent, target_is_directory=True
+            )
         else:
             artifact_dir.mkdir(parents=True)
 
@@ -108,7 +112,8 @@ def test_main_refuses_unverified_source_before_reading_inputs(
 
 
 @pytest.mark.parametrize(
-    ("split_cutoff_day", "revision_changed"), [(120, False), (None, False), (None, True)]
+    ("split_cutoff_day", "revision_changed"),
+    [(120, False), (None, False), (None, True)],
 )
 def test_main_places_manifest_with_candidate_and_records_all_split_hashes(
     split_cutoff_day, revision_changed, candidate_root, monkeypatch, tmp_path
@@ -155,7 +160,9 @@ def test_main_places_manifest_with_candidate_and_records_all_split_hashes(
     path = trainer.main(split_cutoff_day=split_cutoff_day)
 
     assert path == candidate_root / "lightgbm_synthetic" / "manifest.json"
-    assert read_paths == [tmp_path / "lakehouse" / "splits" / f"{name}.parquet" for name in names]
+    assert read_paths == [
+        tmp_path / "lakehouse" / "splits" / f"{name}.parquet" for name in names
+    ]
     assert len(manifests) == 1
     manifest = manifests[0]
     assert manifest.git_sha == revision

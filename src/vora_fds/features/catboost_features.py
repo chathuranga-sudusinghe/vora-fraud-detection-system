@@ -8,7 +8,6 @@ import pandas as pd
 
 from vora_fds.paths import workspace_root
 
-
 FALSE_NEGATIVE_DRIVEN_NUMERIC_FEATURES = [
     "DeviceInfo_missing_flag",
     "DeviceType_missing_flag",
@@ -125,7 +124,7 @@ class CatBoostFeatureTransformer:
         self.frequency_maps_: dict[str, dict[Any, int]] = {}
         self.fitted_: bool = False
 
-    def fit(self, X: pd.DataFrame, y: Any = None) -> "CatBoostFeatureTransformer":
+    def fit(self, X: pd.DataFrame, y: Any = None) -> CatBoostFeatureTransformer:
         """Fit preprocessing state on training data only."""
 
         self._validate_required_columns(X)
@@ -139,7 +138,9 @@ class CatBoostFeatureTransformer:
             if col not in self.id_columns and col not in self.ignored_columns
         ]
         self.categorical_columns_ = [
-            col for col in self.input_feature_columns_ if self._is_categorical_feature(col, X_work[col])
+            col
+            for col in self.input_feature_columns_
+            if self._is_categorical_feature(col, X_work[col])
         ]
         self.numerical_columns_ = [
             col
@@ -166,9 +167,9 @@ class CatBoostFeatureTransformer:
         if self.frequency_enabled:
             for col in self.frequency_columns:
                 if col in prepared.columns:
-                    self.frequency_maps_[col] = prepared[col].value_counts(
-                        dropna=False
-                    ).to_dict()
+                    self.frequency_maps_[col] = (
+                        prepared[col].value_counts(dropna=False).to_dict()
+                    )
 
         output = self._build_output(prepared)
         self.feature_names_ = list(output.columns)
@@ -255,8 +256,7 @@ class CatBoostFeatureTransformer:
 
             if self.add_missing_indicators:
                 add_or_replace_column(
-                    f"{col}{self.missing_indicator_suffix}",
-                    missing_indicator
+                    f"{col}{self.missing_indicator_suffix}", missing_indicator
                 )
 
         for col in self.categorical_columns_:
@@ -276,7 +276,9 @@ class CatBoostFeatureTransformer:
                     self, "match_whole_number_categories_", False
                 ) and self._is_identifier_like_column(col):
                     values = self._match_whole_numbers(values, known_values)
-                values = values.where(values.isin(known_values), self.unknown_category_value)
+                values = values.where(
+                    values.isin(known_values), self.unknown_category_value
+                )
 
             add_or_replace_column(col, values)
 
@@ -334,21 +336,21 @@ class CatBoostFeatureTransformer:
 
     def _ensure_unique_feature_names(self) -> None:
         if len(self.feature_names_) != len(set(self.feature_names_)):
-            raise ValueError("CatBoostFeatureTransformer produced duplicate feature names.")
+            raise ValueError(
+                "CatBoostFeatureTransformer produced duplicate feature names."
+            )
 
     @staticmethod
     def _ensure_no_duplicate_columns(X: pd.DataFrame) -> None:
         if X.columns.duplicated().any():
             duplicates = X.columns[X.columns.duplicated()].tolist()
-            raise ValueError(f"Duplicate CatBoostFeatureTransformer output columns: {duplicates}")
+            raise ValueError(
+                f"Duplicate CatBoostFeatureTransformer output columns: {duplicates}"
+            )
 
     @staticmethod
     def _is_identifier_like_column(col: str) -> bool:
-        return (
-            col.startswith("card")
-            or col.startswith("addr")
-            or col.startswith("id_")
-        )
+        return col.startswith(("card", "addr", "id_"))
 
     @staticmethod
     def _match_whole_numbers(values: pd.Series, known_values: set[Any]) -> pd.Series:
@@ -359,7 +361,9 @@ class CatBoostFeatureTransformer:
                 alias = value[:-2] if value.endswith(".0") else f"{value}.0"
                 if alias in known_values:
                     aliases[value] = alias
-        return values.map(lambda value: aliases.get(value, value)) if aliases else values
+        return (
+            values.map(lambda value: aliases.get(value, value)) if aliases else values
+        )
 
     def _is_categorical_feature(self, col: str, series: pd.Series) -> bool:
         if self._is_identifier_like_column(col):

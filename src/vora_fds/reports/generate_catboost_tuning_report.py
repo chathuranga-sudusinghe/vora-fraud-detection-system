@@ -5,13 +5,11 @@ from typing import Any
 
 from vora_fds.paths import workspace_root
 
-
 PROJECT_ROOT = workspace_root()
 
 from vora_fds.experiments.catboost_tuning import (
     run_catboost_tuning_experiment,
 )
-
 
 DEFAULT_REPORT_PATH = (
     PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "catboost-tuning.md"
@@ -66,9 +64,11 @@ def build_catboost_tuning_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Purpose",
             "",
-            "This report evaluates controlled CatBoost configurations under the "
-            "same data flow and alert-rate constraint as the current "
-            "LightGBM benchmark.",
+            (
+                "This report evaluates controlled CatBoost configurations under the "
+                "same data flow and alert-rate constraint as the current "
+                "LightGBM benchmark."
+            ),
             "",
             "## Safety Scope",
             "",
@@ -85,11 +85,15 @@ def build_catboost_tuning_markdown(summary: dict[str, Any]) -> str:
             "",
             "## CatBoost Availability",
             "",
-            _markdown_table([summary["catboost_availability"]], ["available", "reason"]),
+            _markdown_table(
+                [summary["catboost_availability"]], ["available", "reason"]
+            ),
             "",
             "## CatBoost Candidate Summary",
             "",
-            _markdown_table(_candidate_rows(summary["catboost_candidates"]), CANDIDATE_COLUMNS),
+            _markdown_table(
+                _candidate_rows(summary["catboost_candidates"]), CANDIDATE_COLUMNS
+            ),
             "",
             "## Best CatBoost Policy",
             "",

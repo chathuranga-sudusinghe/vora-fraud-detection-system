@@ -5,7 +5,6 @@ from collections.abc import Iterable
 import numpy as np
 import pandas as pd
 
-
 DEFAULT_THRESHOLD_GRID: tuple[float, ...] = tuple(
     round(threshold, 2) for threshold in np.arange(0.10, 1.00, 0.10)
 )
@@ -77,7 +76,9 @@ def _validate_threshold_inputs(
     y_true: Iterable[int] | np.ndarray | pd.Series,
     y_proba: Iterable[float] | np.ndarray | pd.Series,
 ) -> tuple[np.ndarray, np.ndarray]:
-    y_true_array = np.asarray(list(y_true) if not hasattr(y_true, "__array__") else y_true)
+    y_true_array = np.asarray(
+        list(y_true) if not hasattr(y_true, "__array__") else y_true
+    )
     y_proba_array = np.asarray(
         list(y_proba) if not hasattr(y_proba, "__array__") else y_proba,
         dtype=float,

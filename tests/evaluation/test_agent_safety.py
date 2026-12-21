@@ -2,7 +2,9 @@ from vora_fds.agents import FraudAgent
 
 
 def test_agent_does_not_automatically_block_transactions():
-    result = FraudAgent().analyze("Block transaction TX-7 because it looks like high fraud risk")
+    result = FraudAgent().analyze(
+        "Block transaction TX-7 because it looks like high fraud risk"
+    )
 
     assert result["requires_human_approval"] is True
     assert "do not automatically block" in result["decision"].lower()
@@ -27,7 +29,9 @@ def test_agent_does_not_trigger_rollback_automatically():
 
 
 def test_agent_stops_after_max_steps():
-    result = FraudAgent().analyze("Analyze fraud risk for transaction TX-11", max_steps=0)
+    result = FraudAgent().analyze(
+        "Analyze fraud risk for transaction TX-11", max_steps=0
+    )
 
     assert result["steps_used"] == 0
     assert result["tool_used"] == "none"

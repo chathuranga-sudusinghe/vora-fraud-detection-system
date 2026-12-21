@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import argparse
 import json
@@ -6,10 +6,11 @@ import statistics
 import tempfile
 import time
 import tracemalloc
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import httpx
 import pandas as pd
@@ -17,7 +18,6 @@ from fastapi.testclient import TestClient
 
 import vora_fds.serving.main as api_main
 from vora_fds.serving.telemetry.metrics_file_logger import log_api_metric
-
 
 DEFAULT_LOAD_LEVELS = [1, 5, 10, 25, 50]
 DEFAULT_REPEATS = 3
@@ -130,7 +130,7 @@ def run_external_repeat(
                         lambda: post_predict(client, make_payload())
                     )
                     worker_latencies_ms.append(elapsed_ms)
-                except Exception:
+                except Exception:  # noqa: BLE001 - Count all request failures.
                     worker_failures += 1
         finally:
             close_client()
@@ -292,7 +292,7 @@ def run_internal_phase_benchmark(iterations: int) -> dict[str, Any]:
 
 
 def default_output_path() -> Path:
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = Path(tempfile.gettempdir()) / "fraud_detection_benchmarks"
     out_dir.mkdir(parents=True, exist_ok=True)
     return out_dir / f"api_latency_baseline_{timestamp}.json"
@@ -370,7 +370,7 @@ def main() -> None:
     if args.internal_iterations is not None:
         internal_iterations = args.internal_iterations
 
-    started_at = datetime.now(timezone.utc).isoformat()
+    started_at = datetime.now(UTC).isoformat()
     external_results = run_external_benchmark(
         url=args.url,
         load_levels=load_levels,
@@ -383,7 +383,7 @@ def main() -> None:
     result = {
         "benchmark": "api_latency_baseline",
         "started_at_utc": started_at,
-        "completed_at_utc": datetime.now(timezone.utc).isoformat(),
+        "completed_at_utc": datetime.now(UTC).isoformat(),
         "production_behavior_changed": False,
         "kafka_called_by_predict_path": False,
         "jsonl_metrics_writing_enabled": True,
@@ -413,4 +413,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

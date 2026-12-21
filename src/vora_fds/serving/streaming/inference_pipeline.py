@@ -1,13 +1,12 @@
 # src/vora_fds/serving/streaming/inference_pipeline.py
 
-import pandas as pd
 import joblib
+import pandas as pd
 
 from vora_fds.serving.model_bundles import lightgbm_bundle_paths
 
 
 class StreamingFraudScorer:
-
     def __init__(self):
         paths = lightgbm_bundle_paths()
         print("Loading feature transformer...")
@@ -39,7 +38,7 @@ def main():
         "card2": 111,
         "card3": 150,
         "card4": "visa",
-        "addr1": 325
+        "addr1": 325,
     }
 
     scorer = StreamingFraudScorer()

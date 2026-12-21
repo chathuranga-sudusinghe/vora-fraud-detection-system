@@ -9,13 +9,13 @@ Layer:
     RAW → RAW (format conversion only)
 """
 
-import sys
 import logging
+import sys
 from pathlib import Path
+
 import pandas as pd
 
 from vora_fds.paths import workspace_root
-
 
 # ---------------------------------------------------
 # Logging Configuration
@@ -41,6 +41,7 @@ RAW_DIR = BASE_DIR / "lakehouse" / "raw"
 # Conversion Function
 # ---------------------------------------------------
 
+
 def convert_csv_to_parquet(csv_path: Path) -> None:
     """
     Convert a single CSV file to Parquet format.
@@ -56,16 +57,11 @@ def convert_csv_to_parquet(csv_path: Path) -> None:
 
         logger.info(f"Saving Parquet: {output_path.name}")
 
-        df.to_parquet(
-            output_path,
-            engine="pyarrow",
-            compression="snappy",
-            index=False
-        )
+        df.to_parquet(output_path, engine="pyarrow", compression="snappy", index=False)
 
         logger.info(f"Successfully converted: {csv_path.name}")
 
-    except Exception as e:
+    except Exception:
         logger.exception(f"Failed to convert {csv_path.name}")
         sys.exit(1)
 
@@ -73,6 +69,7 @@ def convert_csv_to_parquet(csv_path: Path) -> None:
 # ---------------------------------------------------
 # Main Pipeline
 # ---------------------------------------------------
+
 
 def main() -> None:
 

@@ -1,20 +1,17 @@
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 from pprint import pprint
 from typing import Any
 
-
-
+from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.catboost_training import (
     TIME_COLUMN,
     align_categorical_features_for_lightgbm,
+    inspect_lightgbm_experiment_features,
     load_transaction_identity_dataset,
     prepare_time_based_train_val_test_split,
-    inspect_lightgbm_experiment_features,
 )
-from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 
 
 def run_data_flow_smoke_check() -> dict[str, Any]:
@@ -41,10 +38,14 @@ def run_data_flow_smoke_check() -> dict[str, Any]:
     X_val_transformed = transformer.transform(splits["X_val"])
     X_test_transformed = transformer.transform(splits["X_test"])
     columns_match = (
-        list(X_train_transformed.columns) == list(X_val_transformed.columns) == list(X_test_transformed.columns)
+        list(X_train_transformed.columns)
+        == list(X_val_transformed.columns)
+        == list(X_test_transformed.columns)
     )
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
+        col
+        for col in transformer.categorical_columns_
+        if col in X_train_transformed.columns
     ]
     aligned_train, aligned_val, aligned_test = align_categorical_features_for_lightgbm(
         X_train=X_train_transformed,
@@ -62,9 +63,9 @@ def run_data_flow_smoke_check() -> dict[str, Any]:
     return {
         "merged_shape": tuple(merged.shape),
         "split_row_counts": {
-            "train": int(len(splits["X_train"])),
-            "validation": int(len(splits["X_val"])),
-            "test": int(len(splits["X_test"])),
+            "train": len(splits["X_train"]),
+            "validation": len(splits["X_val"]),
+            "test": len(splits["X_test"]),
         },
         "transaction_dt_ranges": {
             "train": _min_max(splits["X_train"], TIME_COLUMN),
@@ -72,10 +73,10 @@ def run_data_flow_smoke_check() -> dict[str, Any]:
             "test": _min_max(splits["X_test"], TIME_COLUMN),
         },
         "feature_count": int(dry_run_summary["feature_count"]),
-        "numeric_feature_count": int(
-            len(X_train_transformed.select_dtypes(include=["number", "bool"]).columns)
+        "numeric_feature_count": len(
+            X_train_transformed.select_dtypes(include=["number", "bool"]).columns
         ),
-        "categorical_feature_count": int(len(categorical_cols)),
+        "categorical_feature_count": len(categorical_cols),
         "train_val_test_feature_columns_match": columns_match,
         "would_write_artifacts": bool(dry_run_summary["would_write_artifacts"]),
         "transformer_class": dry_run_summary["transformer_class"],
@@ -86,7 +87,7 @@ def run_data_flow_smoke_check() -> dict[str, Any]:
 def main() -> int:
     try:
         summary = run_data_flow_smoke_check()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Report any smoke-check failure to the operator.
         print(f"data flow smoke check failed: {exc}", file=sys.stderr)
         return 1
 

@@ -93,11 +93,24 @@ def test_json_whole_numbers_match_float_backed_training_categories():
     transformer.fit(make_training_frame())
     prepared = make_training_frame().iloc[[0]].reset_index(drop=True)
     payload = {
-        "TransactionID": 1, "TransactionDT": 3600, "TransactionAmt": 100.0,
-        "card1": 1111.0, "card2": 10, "card3": 150, "card4": "visa", "card5": 226,
-        "card6": "debit", "addr1": 100, "addr2": 87, "id_12": 1, "id_13": None,
-        "P_emaildomain": "gmail.com", "R_emaildomain": None, "ProductCD": "W",
-        "DeviceType": None, "DeviceInfo": None,
+        "TransactionID": 1,
+        "TransactionDT": 3600,
+        "TransactionAmt": 100.0,
+        "card1": 1111.0,
+        "card2": 10,
+        "card3": 150,
+        "card4": "visa",
+        "card5": 226,
+        "card6": "debit",
+        "addr1": 100,
+        "addr2": 87,
+        "id_12": 1,
+        "id_13": None,
+        "P_emaildomain": "gmail.com",
+        "R_emaildomain": None,
+        "ProductCD": "W",
+        "DeviceType": None,
+        "DeviceInfo": None,
     }
     request = pd.DataFrame([json.loads(json.dumps(payload))])
 
@@ -286,7 +299,9 @@ def test_wide_frequency_output_does_not_emit_performance_warning():
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", pd.errors.PerformanceWarning)
-        output = transformer.fit_transform(make_wide_frequency_frame(wide_frequency_columns))
+        output = transformer.fit_transform(
+            make_wide_frequency_frame(wide_frequency_columns)
+        )
 
     assert output.columns.tolist() == transformer.feature_names_
     assert "freq_extra_0_frequency" in output.columns

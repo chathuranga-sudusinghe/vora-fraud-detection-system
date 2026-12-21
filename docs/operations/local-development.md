@@ -116,10 +116,15 @@ import check needs no broker.
 
 ```bash
 uv run --no-sync python -c 'from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer'
-uv run --no-sync ruff check tests/integration/test_api_contract.py
-uv run --no-sync ruff format --check tests/integration/test_api_contract.py
-MYPYPATH=src uv run --no-sync mypy --explicit-package-bases --follow-imports=silent src/vora_fds/serving/main.py tests/integration/test_api_contract.py
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check src tests
+uv run --no-sync mypy
 ```
+
+Use `uv run --no-sync ruff format src tests` to apply formatting. The
+`--check` form verifies formatting without rewriting files. Ruff excludes
+historical notebooks. Mypy checks `src/`, `scripts/`, `tests/unit/`, and
+`tests/integration/`. Both tools store their caches under ignored `tmp/`.
 
 The CI runner validates the paths in [the test manifest](../../tests/ci-selection.txt)
 before launching pytest. Each run uses a unique fixture directory under

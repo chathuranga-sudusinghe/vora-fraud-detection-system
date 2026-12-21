@@ -5,9 +5,8 @@ import joblib
 import pandas as pd
 import pytest
 
-from vora_fds.serving.predict_lightgbm import FraudPredictor
 from vora_fds.features.lightgbm_features import FraudFeatureEngineeringEngine
-
+from vora_fds.serving.predict_lightgbm import FraudPredictor
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ARTIFACT_DIR = PROJECT_ROOT / "model_artifacts"
@@ -175,7 +174,9 @@ def test_fresh_feature_engineering_keeps_uid_aggregates_without_time_deltas(
     assert UID_AGGREGATE_COLUMNS <= set(fresh_columns)
     assert fresh_feature_output["uid_txn_count"].tolist() == [2, 2]
     assert fresh_columns == [
-        col for col in persisted_feature_columns if col not in UNSUPPORTED_UID_TIME_COLUMNS
+        col
+        for col in persisted_feature_columns
+        if col not in UNSUPPORTED_UID_TIME_COLUMNS
     ]
     assert fresh_columns == fresh_transformer.feature_schema
 
@@ -187,9 +188,7 @@ def test_fresh_feature_engineering_keeps_uid_aggregates_without_time_deltas(
     assert list(serving_output.columns) == fresh_columns
     assert serving_output["uid_txn_count"].tolist() == [1]
     assert serving_output["uid_amt_mean"].tolist() == [175.0]
-    pd.testing.assert_series_equal(
-        serving_output.dtypes, fresh_feature_output.dtypes
-    )
+    pd.testing.assert_series_equal(serving_output.dtypes, fresh_feature_output.dtypes)
 
 
 def test_inference_alignment_returns_445_ordered_features_without_writes(

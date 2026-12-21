@@ -1,6 +1,5 @@
 import builtins
-
-import pytest
+from typing import ClassVar
 
 import vora_fds.experiments.model_family_comparison as family
 from vora_fds.experiments.model_family_comparison import (
@@ -32,7 +31,11 @@ def test_build_model_family_policy_rows_skips_untrained_candidates():
     rows = build_model_family_policy_rows(
         [
             _trained_candidate("lightgbm", recall=0.60, precision=0.50, f1_score=0.55),
-            {"model_family": "xgboost", "candidate": "xgboost_default", "status": "skipped"},
+            {
+                "model_family": "xgboost",
+                "candidate": "xgboost_default",
+                "status": "skipped",
+            },
         ]
     )
 
@@ -43,9 +46,15 @@ def test_build_model_family_policy_rows_skips_untrained_candidates():
 
 def test_select_best_model_family_policy_uses_alert_constraint_and_recall_priority():
     rows = [
-        _policy_row("lightgbm", recall=0.60, precision=0.70, f1_score=0.64, alert_rate=0.04),
-        _policy_row("xgboost", recall=0.75, precision=0.55, f1_score=0.63, alert_rate=0.05),
-        _policy_row("catboost", recall=0.90, precision=0.30, f1_score=0.45, alert_rate=0.12),
+        _policy_row(
+            "lightgbm", recall=0.60, precision=0.70, f1_score=0.64, alert_rate=0.04
+        ),
+        _policy_row(
+            "xgboost", recall=0.75, precision=0.55, f1_score=0.63, alert_rate=0.05
+        ),
+        _policy_row(
+            "catboost", recall=0.90, precision=0.30, f1_score=0.45, alert_rate=0.12
+        ),
     ]
 
     selected = select_best_model_family_policy(rows, max_alert_rate=0.05)
@@ -139,8 +148,8 @@ def _policy_row(
 
 
 class FakeTransformer:
-    categorical_columns_ = []
-    feature_names_ = ["feature"]
+    categorical_columns_: ClassVar[list[str]] = []
+    feature_names_: ClassVar[list[str]] = ["feature"]
 
     def fit_transform(self, X):
         return X[["feature"]].copy()
@@ -157,7 +166,9 @@ class FakeModel:
         import numpy as np
 
         probabilities = self.probabilities[: len(X)]
-        return np.array([[1 - probability, probability] for probability in probabilities])
+        return np.array(
+            [[1 - probability, probability] for probability in probabilities]
+        )
 
 
 def _synthetic_splits():

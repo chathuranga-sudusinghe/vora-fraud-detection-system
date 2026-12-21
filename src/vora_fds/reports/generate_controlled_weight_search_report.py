@@ -5,16 +5,18 @@ from typing import Any
 
 from vora_fds.paths import workspace_root
 
-
 PROJECT_ROOT = workspace_root()
 
 from vora_fds.experiments.controlled_weight_search import (
     run_controlled_weight_search_experiment,
 )
 
-
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "controlled-weight-search.md"
+    PROJECT_ROOT
+    / "docs"
+    / "evidence"
+    / "model-selection"
+    / "controlled-weight-search.md"
 )
 SUMMARY_COLUMNS = [
     "candidate",
@@ -66,9 +68,11 @@ def build_controlled_weight_search_markdown(summary: dict[str, Any]) -> str:
         "",
         "## Purpose",
         "",
-        "This report compares LightGBM candidates with different `scale_pos_weight` "
-        "values. It checks whether smaller class weights improve fraud recall while "
-        "preserving PR-AUC, precision, and alert rate.",
+        (
+            "This report compares LightGBM candidates with different `scale_pos_weight` "
+            "values. It checks whether smaller class weights improve fraud recall while "
+            "preserving PR-AUC, precision, and alert rate."
+        ),
         "",
         "## Safety Scope",
         "",

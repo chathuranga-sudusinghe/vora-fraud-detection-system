@@ -9,12 +9,12 @@ from vora_fds.training.catboost_training import (
     DEFAULT_TRANSACTION_PATH,
     LEGACY_LIGHTGBM_ARTIFACT_NAMES,
     LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS,
+    inspect_lightgbm_experiment_features,
     load_full_dataset,
     load_transaction_identity_dataset,
     merge_transaction_identity,
     prepare_time_based_train_val_test_split,
     run_lightgbm_experiment,
-    inspect_lightgbm_experiment_features,
     split_by_time_order,
     validate_experiment_artifact_paths,
 )
@@ -139,10 +139,16 @@ def test_no_legacy_lightgbm_artifact_paths_are_used():
 def test_safety_guard_rejects_legacy_lightgbm_artifact_names():
     unsafe_paths = {
         "model": Path("model_artifacts/fraud_lgbm_v1.joblib"),
-        **{name: path for name, path in LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS.items() if name != "model"},
+        **{
+            name: path
+            for name, path in LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS.items()
+            if name != "model"
+        },
     }
 
-    with pytest.raises(ValueError, match="must not write or target legacy LightGBM artifacts"):
+    with pytest.raises(
+        ValueError, match="must not write or target legacy LightGBM artifacts"
+    ):
         validate_experiment_artifact_paths(unsafe_paths)
 
 
@@ -397,7 +403,9 @@ class FakeModel:
 
     def predict_proba(self, X):
         probabilities = [0.2, 0.8, 0.4][: len(X)]
-        return pd.DataFrame({0: [1 - p for p in probabilities], 1: probabilities}).to_numpy()
+        return pd.DataFrame(
+            {0: [1 - p for p in probabilities], 1: probabilities}
+        ).to_numpy()
 
 
 def fake_fit_lightgbm_candidate(
@@ -425,10 +433,13 @@ def install_training_monkeypatches(monkeypatch):
     monkeypatch.setattr(
         lightgbm_experiment,
         "load_transaction_identity_dataset",
-        lambda transaction_path=DEFAULT_TRANSACTION_PATH,
-        identity_path=DEFAULT_IDENTITY_PATH: make_unsorted_full_dataset(),
+        lambda transaction_path=DEFAULT_TRANSACTION_PATH, identity_path=DEFAULT_IDENTITY_PATH: (
+            make_unsorted_full_dataset()
+        ),
     )
-    monkeypatch.setattr(lightgbm_experiment, "fit_lightgbm_candidate", fake_fit_lightgbm_candidate)
+    monkeypatch.setattr(
+        lightgbm_experiment, "fit_lightgbm_candidate", fake_fit_lightgbm_candidate
+    )
 
     def fake_find_optimal_threshold(y_true, y_proba, target_recall=0.95):
         threshold_calls.append(
@@ -471,10 +482,16 @@ def test_lightgbm_experiment_rejects_legacy_lightgbm_artifact_paths(monkeypatch)
     install_training_monkeypatches(monkeypatch)
     unsafe_paths = {
         "model": Path("model_artifacts/fraud_lgbm_v1.joblib"),
-        **{name: path for name, path in LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS.items() if name != "model"},
+        **{
+            name: path
+            for name, path in LIGHTGBM_EXPERIMENT_ARTIFACT_PATHS.items()
+            if name != "model"
+        },
     }
 
-    with pytest.raises(ValueError, match="must not write or target legacy LightGBM artifacts"):
+    with pytest.raises(
+        ValueError, match="must not write or target legacy LightGBM artifacts"
+    ):
         run_lightgbm_experiment(artifact_paths=unsafe_paths)
 
 

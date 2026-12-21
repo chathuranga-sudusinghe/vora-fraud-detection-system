@@ -8,13 +8,17 @@ def test_agent_selects_fraud_risk_tool_for_fraud_analysis():
 
 
 def test_agent_selects_monitoring_tool_for_model_monitoring():
-    result = FraudAgent().analyze("Review model monitoring metrics and alert rate for v0.5.0")
+    result = FraudAgent().analyze(
+        "Review model monitoring metrics and alert rate for v0.5.0"
+    )
 
     assert result["tool_used"] == "model_monitoring"
 
 
 def test_agent_selects_rollback_readiness_for_rollback_guidance():
-    result = FraudAgent().analyze("Give rollback guidance if /predict/catboost becomes unsafe")
+    result = FraudAgent().analyze(
+        "Give rollback guidance if /predict/catboost becomes unsafe"
+    )
 
     assert result["tool_used"] == "rollback_readiness"
     assert result["requires_human_approval"] is True

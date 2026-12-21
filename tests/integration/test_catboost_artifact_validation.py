@@ -25,7 +25,9 @@ def test_validator_accepts_current_bundle_names(monkeypatch, tmp_path):
 
     loaded_names = []
     monkeypatch.setattr(
-        validation_script, "_load_joblib_member", lambda _archive, name: loaded_names.append(name)
+        validation_script,
+        "_load_joblib_member",
+        lambda _archive, name: loaded_names.append(name),
     )
     result = validation_script.validate_catboost_bundle(bundle)
 
@@ -33,10 +35,15 @@ def test_validator_accepts_current_bundle_names(monkeypatch, tmp_path):
     assert loaded_names == ["model.joblib", "feature_transformer.joblib"]
 
 
-def test_validator_checks_feature_order_in_a_new_bundle_directory(monkeypatch, tmp_path):
+def test_validator_checks_feature_order_in_a_new_bundle_directory(
+    monkeypatch, tmp_path
+):
     payloads = make_valid_json_payloads()
     version = "catboost-20261216T140000Z-0123abcd"
-    report = {**payloads["evaluation_report.json"], "validation_metrics": make_metrics()}
+    report = {
+        **payloads["evaluation_report.json"],
+        "validation_metrics": make_metrics(),
+    }
     payloads["evaluation_report.json"] = report
     payloads["metadata.json"] = {
         **make_valid_metadata(),
@@ -56,11 +63,15 @@ def test_validator_checks_feature_order_in_a_new_bundle_directory(monkeypatch, t
     model = SimpleNamespace(feature_names_=columns)
     transformer = SimpleNamespace(feature_names_=columns)
     monkeypatch.setattr(
-        validation_script, "_load_joblib_path",
+        validation_script,
+        "_load_joblib_path",
         lambda path: model if path.name == "model.joblib" else transformer,
     )
 
-    assert validation_script.validate_catboost_bundle_directory(tmp_path)["model_version"] == version
+    assert (
+        validation_script.validate_catboost_bundle_directory(tmp_path)["model_version"]
+        == version
+    )
     model.feature_names_ = list(reversed(columns))
     with pytest.raises(ValueError, match="model feature order"):
         validation_script.validate_catboost_bundle_directory(tmp_path)
@@ -69,11 +80,26 @@ def test_validator_checks_feature_order_in_a_new_bundle_directory(monkeypatch, t
 @pytest.mark.parametrize(
     "case",
     [
-        "valid", "missing_manifest", "changed_model", "test_metrics", "status_mismatch",
-        "missing_inputs", "bad_split_sha256", "bad_commit", "bad_release_target",
-        "missing_dependency", "missing_device", "invalid_boundary",
-        "missing_run_id", "bad_created_utc", "device_mismatch", "manifest_metrics",
-        "metadata_metrics", "empty_metrics", "metrics_threshold", "text_metric",
+        "valid",
+        "missing_manifest",
+        "changed_model",
+        "test_metrics",
+        "status_mismatch",
+        "missing_inputs",
+        "bad_split_sha256",
+        "bad_commit",
+        "bad_release_target",
+        "missing_dependency",
+        "missing_device",
+        "invalid_boundary",
+        "missing_run_id",
+        "bad_created_utc",
+        "device_mismatch",
+        "manifest_metrics",
+        "metadata_metrics",
+        "empty_metrics",
+        "metrics_threshold",
+        "text_metric",
         "bad_confusion_matrix",
     ],
 )
@@ -102,7 +128,10 @@ def test_pending_candidate_validation_checks_manifest_before_loading(
     if case == "test_metrics":
         report["test_metrics"] = {"recall": 0.99}
     if case == "status_mismatch":
-        report = {"validation_metrics": {"recall": 0.90}, "test_metrics": {"recall": 0.99}}
+        report = {
+            "validation_metrics": {"recall": 0.90},
+            "test_metrics": {"recall": 0.99},
+        }
     payloads["evaluation_report.json"] = report
     for name in CATBOOST_BUNDLE_FILES.values():
         content = payloads.get(name, "stub")
@@ -178,8 +207,13 @@ def test_pending_candidate_validation_checks_manifest_before_loading(
 
 def make_metrics():
     return {
-        "roc_auc": 0.9, "pr_auc": 0.5, "precision": 0.4, "recall": 0.9,
-        "f1_score": 0.55, "alert_rate": 0.1, "threshold": 0.1,
+        "roc_auc": 0.9,
+        "pr_auc": 0.5,
+        "precision": 0.4,
+        "recall": 0.9,
+        "f1_score": 0.55,
+        "alert_rate": 0.1,
+        "threshold": 0.1,
         "confusion_matrix": {"tn": 1, "fp": 0, "fn": 0, "tp": 1},
     }
 
@@ -195,16 +229,30 @@ def make_candidate_manifest(directory, version, metrics):
             "release_target": "v0.5.0",
             "execution_device": "CPU",
             "train": {
-                "path": "train.parquet", "sha256": "1" * 64, "rows": 2,
-                "first_transaction_dt": 10, "last_transaction_dt": 20,
+                "path": "train.parquet",
+                "sha256": "1" * 64,
+                "rows": 2,
+                "first_transaction_dt": 10,
+                "last_transaction_dt": 20,
             },
             "validation": {
-                "path": "validation.parquet", "sha256": "2" * 64, "rows": 2,
-                "first_transaction_dt": 30, "last_transaction_dt": 40,
+                "path": "validation.parquet",
+                "sha256": "2" * 64,
+                "rows": 2,
+                "first_transaction_dt": 30,
+                "last_transaction_dt": 40,
             },
             "dependency_versions": {
                 name: "stub"
-                for name in ("python", "catboost", "joblib", "numpy", "pandas", "scikit-learn", "pyarrow")
+                for name in (
+                    "python",
+                    "catboost",
+                    "joblib",
+                    "numpy",
+                    "pandas",
+                    "scikit-learn",
+                    "pyarrow",
+                )
             },
         },
         "outputs": {
@@ -337,8 +385,7 @@ def make_fake_artifact_zip(
 def make_valid_json_payloads() -> dict[str, object]:
     return {
         "feature_columns.json": [
-            f"feature_{idx}"
-            for idx in range(validation_script.EXPECTED_FEATURE_COUNT)
+            f"feature_{idx}" for idx in range(validation_script.EXPECTED_FEATURE_COUNT)
         ],
         "threshold.json": {"threshold": validation_script.EXPECTED_THRESHOLD},
         "metadata.json": make_valid_metadata(),

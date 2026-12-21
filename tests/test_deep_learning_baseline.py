@@ -1,4 +1,5 @@
 import builtins
+from typing import ClassVar
 
 import numpy as np
 import pandas as pd
@@ -174,8 +175,8 @@ def test_deep_learning_baseline_trained_path_is_non_artifact_workflow(monkeypatc
 
 
 class FakeTransformer:
-    categorical_columns_ = ["category"]
-    feature_names_ = ["feature", "category"]
+    categorical_columns_: ClassVar[list[str]] = ["category"]
+    feature_names_: ClassVar[list[str]] = ["feature", "category"]
 
     def fit_transform(self, X):
         return X[["feature", "category"]].copy()

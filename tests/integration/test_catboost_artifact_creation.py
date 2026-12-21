@@ -31,7 +31,9 @@ def candidate_paths(monkeypatch, tmp_path):
         "datetime",
         SimpleNamespace(now=lambda tz: datetime(2026, 12, 20, 12, tzinfo=UTC)),
     )
-    monkeypatch.setattr(artifact_script, "uuid4", lambda: SimpleNamespace(hex="0123abcd"))
+    monkeypatch.setattr(
+        artifact_script, "uuid4", lambda: SimpleNamespace(hex="0123abcd")
+    )
     splits = tmp_path / "lakehouse/splits/catboost"
     splits.mkdir(parents=True)
     train = splits / "train.csv"
@@ -418,7 +420,9 @@ def test_publication_never_replaces_an_existing_directory(tmp_path):
 
 
 def test_candidate_rejects_reordered_raw_inputs():
-    splits = [frame[[*frame.columns[:-2], *frame.columns[:-3:-1]]] for frame in _frames()]
+    splits = [
+        frame[[*frame.columns[:-2], *frame.columns[:-3:-1]]] for frame in _frames()
+    ]
     with pytest.raises(ValueError, match="approved order"):
         validate_catboost_candidate_splits(*splits)
 

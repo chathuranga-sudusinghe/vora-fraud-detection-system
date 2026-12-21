@@ -207,7 +207,9 @@ def create_catboost_bundle(
     }
     directory = _candidate_directory(model_version)
     directory.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=directory.parent, prefix=f".{model_version}.") as scratch:
+    with TemporaryDirectory(
+        dir=directory.parent, prefix=f".{model_version}."
+    ) as scratch:
         staging = Path(scratch)
         artifact_paths = {
             key: staging / name for key, name in CATBOOST_BUNDLE_FILES.items()
@@ -220,14 +222,18 @@ def create_catboost_bundle(
             ("metadata", metadata),
             ("evaluation_report", evaluation),
         ):
-            artifact_paths[key].write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            artifact_paths[key].write_text(
+                json.dumps(payload, indent=2), encoding="utf-8"
+            )
 
         checksums = {}
         for path in artifact_paths.values():
             with path.open("rb") as artifact:
                 checksums[path.name] = file_sha256(artifact)
         if _clean_source_revision() != revision:
-            raise ValueError("CatBoost training source revision changed during the run.")
+            raise ValueError(
+                "CatBoost training source revision changed during the run."
+            )
         manifest = RunManifest(
             run_id=model_version,
             created_utc=created.isoformat(),

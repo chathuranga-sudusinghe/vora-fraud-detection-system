@@ -10,7 +10,6 @@ from vora_fds.serving import predict_catboost
 from vora_fds.serving.model_bundles import CATBOOST_BUNDLE_DIR, CATBOOST_BUNDLE_FILES
 from vora_fds.serving.predict_catboost import EXPECTED_FEATURE_COUNT, CatBoostPredictor
 
-
 TEST_MODEL_VERSION = "catboost-v0.5.0-20261216T140000Z-0123abcd"
 
 
@@ -39,7 +38,9 @@ def test_catboost_uses_the_default_bundle_directory(monkeypatch, tmp_path):
         "threshold.json": {"threshold": 0.10},
     }
     monkeypatch.setattr(predict_catboost, "_load_joblib_path", load_stub)
-    monkeypatch.setattr(predict_catboost, "_load_json", lambda path: responses[path.name])
+    monkeypatch.setattr(
+        predict_catboost, "_load_json", lambda path: responses[path.name]
+    )
 
     predictor._ensure_loaded()
 
@@ -97,7 +98,9 @@ def test_catboost_rejects_nonfinite_threshold(source):
     predictor.feature_columns = make_feature_columns()
     predictor.metadata = make_metadata()
     payload = {"threshold": 0.10}
-    (payload if source == "threshold" else predictor.metadata)["threshold"] = float("nan")
+    (payload if source == "threshold" else predictor.metadata)["threshold"] = float(
+        "nan"
+    )
 
     with pytest.raises(ValueError, match=f"{source}.*threshold must be 0.10"):
         predictor._validate_loaded_artifacts(payload)

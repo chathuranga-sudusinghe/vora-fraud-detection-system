@@ -6,7 +6,9 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
 
+from vora_fds.evaluation.threshold_evaluation import evaluate_candidate_thresholds
 from vora_fds.experiments.model_family_comparison import MODEL_FAMILY_MAX_ALERT_RATE
+from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
@@ -15,9 +17,6 @@ from vora_fds.training.catboost_training import (
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
-from vora_fds.features.catboost_features import CatBoostFeatureTransformer
-from vora_fds.evaluation.threshold_evaluation import evaluate_candidate_thresholds
-
 
 CATBOOST_VALIDATED_BASELINE = {
     "candidate": "catboost_default",
@@ -121,7 +120,9 @@ def run_deep_learning_baseline(
     X_train_transformed = transformer.fit_transform(splits["X_train"])
     X_val_transformed = transformer.transform(splits["X_val"])
     X_test_transformed = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
+    validate_feature_columns_match(
+        X_train_transformed, X_val_transformed, X_test_transformed
+    )
 
     matrices = prepare_mlp_feature_matrices(
         X_train=X_train_transformed,
@@ -234,7 +235,9 @@ def prepare_mlp_feature_matrices(
                 category: index + 1 for index, category in enumerate(categories)
             }
             train_matrix[:, col_idx] = (
-                train_values.map(category_maps[col]).fillna(0).to_numpy(dtype=np.float32)
+                train_values.map(category_maps[col])
+                .fillna(0)
+                .to_numpy(dtype=np.float32)
             )
             val_matrix[:, col_idx] = (
                 val[col]
@@ -261,14 +264,14 @@ def prepare_mlp_feature_matrices(
         mean = float(train_mean) if not pd.isna(train_mean) else 0.0
         train_std = train_values.std()
         std = float(train_std) if not pd.isna(train_std) and train_std != 0 else 1.0
-        train_matrix[:, col_idx] = (
-            ((train_values.fillna(mean) - mean) / std).to_numpy(dtype=np.float32)
+        train_matrix[:, col_idx] = ((train_values.fillna(mean) - mean) / std).to_numpy(
+            dtype=np.float32
         )
-        val_matrix[:, col_idx] = (
-            ((val_values.fillna(mean) - mean) / std).to_numpy(dtype=np.float32)
+        val_matrix[:, col_idx] = ((val_values.fillna(mean) - mean) / std).to_numpy(
+            dtype=np.float32
         )
-        test_matrix[:, col_idx] = (
-            ((test_values.fillna(mean) - mean) / std).to_numpy(dtype=np.float32)
+        test_matrix[:, col_idx] = ((test_values.fillna(mean) - mean) / std).to_numpy(
+            dtype=np.float32
         )
 
     return {
@@ -434,7 +437,9 @@ def compare_neural_to_catboost_baseline(
         )
     elif not alert_ok:
         recommendation = "do_not_promote"
-        reason = "The neural baseline did not satisfy alert_rate <= 0.05 on both splits."
+        reason = (
+            "The neural baseline did not satisfy alert_rate <= 0.05 on both splits."
+        )
     else:
         recommendation = "catboost_remains_benchmark"
         reason = (
@@ -443,14 +448,18 @@ def compare_neural_to_catboost_baseline(
         )
 
     return {
-        "recommended_candidate": "tabular_mlp" if beats_catboost else "catboost_default",
+        "recommended_candidate": "tabular_mlp"
+        if beats_catboost
+        else "catboost_default",
         "beats_catboost_baseline": beats_catboost,
         "recommendation": recommendation,
         "selected_threshold": selected_threshold,
         "reason": reason,
         "risks": [
             "Deep learning adds training and serving complexity compared with CatBoost.",
-            "Any promotion would require separate artifact creation, API integration, "
-            "latency validation, monitoring, and rollback planning.",
+            (
+                "Any promotion would require separate artifact creation, API integration, "
+                "latency validation, monitoring, and rollback planning."
+            ),
         ],
     }

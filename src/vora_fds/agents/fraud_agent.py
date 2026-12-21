@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
 from vora_fds.agents.schemas import AgentOutput
 from vora_fds.agents.tools import extract_tool_arguments, run_tool
@@ -16,7 +16,7 @@ class FraudAgent:
     def __init__(self, default_max_steps: int = 3) -> None:
         self.default_max_steps = default_max_steps
 
-    def analyze(self, user_input: str, max_steps: int | None = None) -> Dict[str, Any]:
+    def analyze(self, user_input: str, max_steps: int | None = None) -> dict[str, Any]:
         allowed_steps = self.default_max_steps if max_steps is None else max_steps
         if allowed_steps <= 0:
             return self._output(
@@ -35,7 +35,9 @@ class FraudAgent:
         tool_name = self._select_tool(lowered)
         arguments = extract_tool_arguments(text)
         requires_approval = self._requires_human_approval(lowered)
-        fail_tool = "force_tool_failure" in lowered or "simulate tool failure" in lowered
+        fail_tool = (
+            "force_tool_failure" in lowered or "simulate tool failure" in lowered
+        )
 
         tool_result = run_tool(tool_name, arguments, fail=fail_tool)
         steps_used = min(1, allowed_steps)
@@ -56,7 +58,9 @@ class FraudAgent:
             ).to_dict()
 
         if tool_name == "fraud_risk_analysis":
-            return self._fraud_response(lowered, tool_name, requires_approval, arguments, steps_used).to_dict()
+            return self._fraud_response(
+                lowered, tool_name, requires_approval, arguments, steps_used
+            ).to_dict()
 
         if tool_name == "model_monitoring":
             return self._output(
@@ -103,12 +107,38 @@ class FraudAgent:
     def _select_tool(self, lowered: str) -> str:
         if any(
             term in lowered
-            for term in ("rollback", "roll back", "revert release", "disable /predict/catboost")
+            for term in (
+                "rollback",
+                "roll back",
+                "revert release",
+                "disable /predict/catboost",
+            )
         ):
             return "rollback_readiness"
-        if any(term in lowered for term in ("monitor", "metrics", "latency", "alert rate", "error rate", "grafana", "prometheus")):
+        if any(
+            term in lowered
+            for term in (
+                "monitor",
+                "metrics",
+                "latency",
+                "alert rate",
+                "error rate",
+                "grafana",
+                "prometheus",
+            )
+        ):
             return "model_monitoring"
-        if any(term in lowered for term in ("fraud", "risk", "transaction", "false positive", "false negative", "threshold")):
+        if any(
+            term in lowered
+            for term in (
+                "fraud",
+                "risk",
+                "transaction",
+                "false positive",
+                "false negative",
+                "threshold",
+            )
+        ):
             return "fraud_risk_analysis"
         return "none"
 
@@ -132,14 +162,16 @@ class FraudAgent:
         lowered: str,
         tool_name: str,
         requires_approval: bool,
-        arguments: Dict[str, Any],
+        arguments: dict[str, Any],
         steps_used: int,
     ) -> AgentOutput:
         risk_level = self._risk_level(lowered, arguments)
         confidence = "medium" if arguments.get("transaction_ids") else "low"
         limitations = "Evidence is limited to deterministic request parsing; no live model endpoint was called."
         if requires_approval:
-            limitations += " High-impact actions are advisory only and require human approval."
+            limitations += (
+                " High-impact actions are advisory only and require human approval."
+            )
 
         return self._output(
             decision="Return analyst support for fraud risk; do not automatically block or approve the transaction.",
@@ -156,15 +188,21 @@ class FraudAgent:
             steps_used=steps_used,
         )
 
-    def _risk_level(self, lowered: str, arguments: Dict[str, Any]) -> str:
+    def _risk_level(self, lowered: str, arguments: dict[str, Any]) -> str:
         categories = arguments.get("risk_categories", [])
         if "critical" in categories or "high" in categories:
             return "high"
         if "low" in categories:
             return "low"
-        if any(term in lowered for term in ("stolen", "chargeback", "account takeover", "very large")):
+        if any(
+            term in lowered
+            for term in ("stolen", "chargeback", "account takeover", "very large")
+        ):
             return "high"
-        if any(term in lowered for term in ("unknown", "missing", "malformed", "insufficient")):
+        if any(
+            term in lowered
+            for term in ("unknown", "missing", "malformed", "insufficient")
+        ):
             return "unknown"
         return "medium"
 

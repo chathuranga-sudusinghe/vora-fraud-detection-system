@@ -10,6 +10,7 @@ from vora_fds.experiments.catboost_tuning import (
     get_catboost_availability,
 )
 from vora_fds.experiments.model_family_comparison import MODEL_FAMILY_MAX_ALERT_RATE
+from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
@@ -19,9 +20,7 @@ from vora_fds.training.catboost_training import (
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
-from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.train_lightgbm_candidate import fit_lightgbm_candidate
-
 
 PROMOTION_PROMOTE_CANDIDATE = "promote_candidate"
 PROMOTION_NEEDS_MORE_VALIDATION = "needs_more_validation"
@@ -86,16 +85,22 @@ def run_final_policy_validation(
     X_train_transformed = transformer.fit_transform(splits["X_train"])
     X_val_transformed = transformer.transform(splits["X_val"])
     X_test_transformed = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
+    validate_feature_columns_match(
+        X_train_transformed, X_val_transformed, X_test_transformed
+    )
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
+        col
+        for col in transformer.categorical_columns_
+        if col in X_train_transformed.columns
     ]
-    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
-        X_train=X_train_transformed,
-        X_val=X_val_transformed,
-        X_test=X_test_transformed,
-        categorical_cols=categorical_cols,
+    X_train_transformed, X_val_transformed, X_test_transformed = (
+        align_categorical_features_for_lightgbm(
+            X_train=X_train_transformed,
+            X_val=X_val_transformed,
+            X_test=X_test_transformed,
+            categorical_cols=categorical_cols,
+        )
     )
 
     catboost_availability = get_catboost_availability()
@@ -172,20 +177,21 @@ def select_final_policy_decision(
             ),
             "risks": [
                 "Alert volume may exceed the business review-capacity constraint.",
-                "Candidate performance should not be promoted without a stable "
-                "validation and test operating point.",
+                (
+                    "Candidate performance should not be promoted without a stable "
+                    "validation and test operating point."
+                ),
             ],
         }
 
-    selected = sorted(
+    selected = max(
         eligible,
         key=lambda candidate: (
             candidate["test_metrics"]["recall"],
             candidate["test_metrics"]["precision"],
             candidate["test_metrics"]["f1_score"],
         ),
-        reverse=True,
-    )[0]
+    )
     return {
         "recommended_candidate": selected["candidate"],
         "promotion_recommendation": PROMOTION_PROMOTE_CANDIDATE,
@@ -194,10 +200,14 @@ def select_final_policy_decision(
             "highest test precision, then highest test F1-score."
         ),
         "risks": [
-            "Promotion still requires artifact creation, reproducibility checks, "
-            "and API integration in separate reviewed changes.",
-            "Production monitoring and rollback criteria must be defined before "
-            "serving traffic with the candidate.",
+            (
+                "Promotion still requires artifact creation, reproducibility checks, "
+                "and API integration in separate reviewed changes."
+            ),
+            (
+                "Production monitoring and rollback criteria must be defined before "
+                "serving traffic with the candidate."
+            ),
         ],
         "selected_policy": {
             "candidate": selected["candidate"],
@@ -278,7 +288,7 @@ def _train_or_skip_catboost_policy(
             y_test=y_test,
             categorical_cols=categorical_cols,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Preserve CPU fallback on GPU failures.
         cpu_params = _catboost_params(policy["params"], task_type="CPU")
         result = _fit_catboost_policy(
             policy=policy,

@@ -5,13 +5,11 @@ from typing import Any
 
 from vora_fds.paths import workspace_root
 
-
 PROJECT_ROOT = workspace_root()
 
 from vora_fds.experiments.recall_improvement import (
     run_recall_improvement_experiment,
 )
-
 
 DEFAULT_REPORT_PATH = (
     PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "recall-improvement.md"
@@ -54,10 +52,12 @@ def build_recall_improvement_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Purpose",
             "",
-            "This report compares the current LightGBM baseline against "
-            "a controlled class-imbalance experiment using `scale_pos_weight`. "
-            "This experiment report leaves `/predict` and the legacy LightGBM "
-            "bundle, candidate artifacts, and threshold files untouched.",
+            (
+                "This report compares the current LightGBM baseline against "
+                "a controlled class-imbalance experiment using `scale_pos_weight`. "
+                "This experiment report leaves `/predict` and the legacy LightGBM "
+                "bundle, candidate artifacts, and threshold files untouched."
+            ),
             "",
             "## Experiment Setup",
             "",
@@ -89,10 +89,12 @@ def build_recall_improvement_markdown(summary: dict[str, Any]) -> str:
             "",
             "## False Negative Analysis",
             "",
-            "False negatives are reviewed first at threshold `0.10` because this "
-            "is the most recall-friendly threshold in the current comparison grid. "
-            "Threshold `0.20` is included as the current selected-threshold reference "
-            "from the prior threshold report.",
+            (
+                "False negatives are reviewed first at threshold `0.10` because this "
+                "is the most recall-friendly threshold in the current comparison grid. "
+                "Threshold `0.20` is included as the current selected-threshold reference "
+                "from the prior threshold report."
+            ),
             "",
             "### Baseline Validation False Negatives",
             "",

@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import pandas as pd
 import pytest
 
@@ -61,7 +63,11 @@ def test_analyze_false_negatives_builds_grouped_summary():
         y_true=y_true,
         y_proba=y_proba,
         threshold=0.20,
-        group_columns=["ProductCD", "TransactionAmt_band", "identity_missing_count_band"],
+        group_columns=[
+            "ProductCD",
+            "TransactionAmt_band",
+            "identity_missing_count_band",
+        ],
         top_n=5,
     )
 
@@ -137,8 +143,8 @@ def test_false_negative_analysis_experiment_is_non_artifact_workflow(monkeypatch
 
 
 class FakeTransformer:
-    categorical_columns_ = []
-    feature_names_ = ["feature"]
+    categorical_columns_: ClassVar[list[str]] = []
+    feature_names_: ClassVar[list[str]] = ["feature"]
 
     def fit_transform(self, X):
         return X[["feature"]].copy()
@@ -155,7 +161,9 @@ class FakeModel:
         import numpy as np
 
         probabilities = self.probabilities[: len(X)]
-        return np.array([[1 - probability, probability] for probability in probabilities])
+        return np.array(
+            [[1 - probability, probability] for probability in probabilities]
+        )
 
 
 def _synthetic_splits():

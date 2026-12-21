@@ -47,12 +47,31 @@ namespaces = false
 
 [tool.ruff]
 target-version = "py312"
+extend-exclude = ["notebooks"]
+cache-dir = "tmp/ruff-cache"
+
+[tool.ruff.lint.per-file-ignores]
+# Preserve the ValueError contract for malformed CatBoost bundle contents.
+"src/vora_fds/bundles/validate_catboost_bundle.py" = ["TRY004"]
+"src/vora_fds/serving/predict_catboost.py" = ["TRY004"]
 
 [tool.mypy]
 python_version = "3.12"
+files = ["src", "scripts", "tests/unit", "tests/integration"]
+mypy_path = "$MYPY_CONFIG_FILE_DIR/src"
+explicit_package_bases = true
+cache_dir = "tmp/mypy-cache"
 
 [[tool.mypy.overrides]]
 module = ["pandas", "pandas.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["catboost", "joblib", "kafka", "requests", "sklearn.metrics", "yaml"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["shap", "torch", "torch.utils.data", "xgboost"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

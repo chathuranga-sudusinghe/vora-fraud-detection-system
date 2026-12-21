@@ -1,8 +1,6 @@
 import builtins
 
-import pytest
-
-import vora_fds.experiments.catboost_tuning as catboost_tuning
+from vora_fds.experiments import catboost_tuning
 from vora_fds.experiments.catboost_tuning import (
     build_catboost_policy_rows,
     generate_catboost_tuning_candidates,
@@ -55,9 +53,27 @@ def test_build_catboost_policy_rows_skips_untrained_candidates():
 
 def test_select_best_catboost_policy_uses_alert_constraint_and_recall_priority():
     rows = [
-        _policy_row("catboost_default", recall=0.60, precision=0.70, f1_score=0.64, alert_rate=0.04),
-        _policy_row("catboost_weighted", recall=0.75, precision=0.55, f1_score=0.63, alert_rate=0.05),
-        _policy_row("catboost_too_many_alerts", recall=0.90, precision=0.30, f1_score=0.45, alert_rate=0.12),
+        _policy_row(
+            "catboost_default",
+            recall=0.60,
+            precision=0.70,
+            f1_score=0.64,
+            alert_rate=0.04,
+        ),
+        _policy_row(
+            "catboost_weighted",
+            recall=0.75,
+            precision=0.55,
+            f1_score=0.63,
+            alert_rate=0.05,
+        ),
+        _policy_row(
+            "catboost_too_many_alerts",
+            recall=0.90,
+            precision=0.30,
+            f1_score=0.45,
+            alert_rate=0.12,
+        ),
     ]
 
     selected = select_best_catboost_policy(rows, max_alert_rate=0.05)

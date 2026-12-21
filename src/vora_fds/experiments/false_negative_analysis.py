@@ -9,6 +9,7 @@ from vora_fds.experiments.model_family_comparison import (
     LIGHTGBM_POLICY_SCALE_POS_WEIGHT,
     LIGHTGBM_POLICY_THRESHOLD,
 )
+from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
@@ -18,9 +19,7 @@ from vora_fds.training.catboost_training import (
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
-from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.train_lightgbm_candidate import fit_lightgbm_candidate
-
 
 DEFAULT_GROUP_COLUMNS = [
     "ProductCD",
@@ -67,16 +66,22 @@ def run_false_negative_analysis(
     X_train_transformed = transformer.fit_transform(splits["X_train"])
     X_val_transformed = transformer.transform(splits["X_val"])
     X_test_transformed = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
+    validate_feature_columns_match(
+        X_train_transformed, X_val_transformed, X_test_transformed
+    )
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
+        col
+        for col in transformer.categorical_columns_
+        if col in X_train_transformed.columns
     ]
-    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
-        X_train=X_train_transformed,
-        X_val=X_val_transformed,
-        X_test=X_test_transformed,
-        categorical_cols=categorical_cols,
+    X_train_transformed, X_val_transformed, X_test_transformed = (
+        align_categorical_features_for_lightgbm(
+            X_train=X_train_transformed,
+            X_val=X_val_transformed,
+            X_test=X_test_transformed,
+            categorical_cols=categorical_cols,
+        )
     )
     model, val_proba = fit_lightgbm_candidate(
         X_train=X_train_transformed,
@@ -193,7 +198,7 @@ def summarize_false_negative_counts(outcome_frame: pd.DataFrame) -> dict[str, An
     fraud_count = int((outcome_frame["_y_true"] == 1).sum())
     false_negative_count = int(outcome_frame["_is_false_negative"].sum())
     return {
-        "row_count": int(len(outcome_frame)),
+        "row_count": len(outcome_frame),
         "fraud_count": fraud_count,
         "false_negative_count": false_negative_count,
         "true_positive_count": int(outcome_frame["_is_true_positive"].sum()),
@@ -248,9 +253,13 @@ def summarize_false_negative_groups(
     for group_column in group_columns:
         if group_column not in outcome_frame.columns:
             continue
-        group_values = outcome_frame[group_column].astype("object").where(
-            outcome_frame[group_column].notna(),
-            "__MISSING__",
+        group_values = (
+            outcome_frame[group_column]
+            .astype("object")
+            .where(
+                outcome_frame[group_column].notna(),
+                "__MISSING__",
+            )
         )
         grouped = outcome_frame.assign(_group_value=group_values).groupby(
             "_group_value",
@@ -261,7 +270,7 @@ def summarize_false_negative_groups(
             if false_negatives == 0:
                 continue
             fraud_count = int((group["_y_true"] == 1).sum())
-            total_count = int(len(group))
+            total_count = len(group)
             rows.append(
                 {
                     "group_column": group_column,
@@ -279,7 +288,9 @@ def summarize_false_negative_groups(
                         if total_false_negatives
                         else 0.0
                     ),
-                    "fraud_rate": float(fraud_count / total_count) if total_count else 0.0,
+                    "fraud_rate": float(fraud_count / total_count)
+                    if total_count
+                    else 0.0,
                 }
             )
 

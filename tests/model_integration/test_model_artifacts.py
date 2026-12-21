@@ -1,7 +1,7 @@
 import json
-import joblib
 from pathlib import Path
 
+import joblib
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ARTIFACT_DIR = PROJECT_ROOT / "model_artifacts"

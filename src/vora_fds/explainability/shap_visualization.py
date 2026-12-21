@@ -1,12 +1,11 @@
 # src/vora_fds/explainability/shap_visualization.py
 
 import os
-import shap
+
 import matplotlib.pyplot as plt
-from pathlib import Path
+import shap
 
 from vora_fds.paths import workspace_root
-
 
 BASE_DIR = workspace_root()
 PLOT_DIR = BASE_DIR / "model_artifacts" / "shap_plots"
