@@ -127,7 +127,12 @@ historical notebooks. Mypy checks `src/`, `scripts/`, `tests/unit/`, and
 `tests/integration/`. Both tools store their caches under ignored `tmp/`.
 
 The CI runner validates the paths in [the test manifest](../../tests/ci-selection.txt)
-before launching pytest. Each run uses a unique fixture directory under
+before launching pytest. The manifest includes the data schema and stubbed
+LightGBM candidate unit tests and the transaction snapshot integration tests.
+Select other integration modules individually after checking their requirements,
+including optional Torch for the neural-network construction test.
+
+Each CI run uses a unique fixture directory under
 ignored `tmp/ci/`. The runner retains directories from successful, failed, and
 interrupted runs. Remove an individual run directory manually when its output
 is no longer needed. GitHub Actions manages its runner workspace. Bare pytest
@@ -143,8 +148,9 @@ uv run --no-sync pytest tests/integration/test_publish_transaction_snapshot.py
 
 From the repository root, verify the required dependencies, permitted data,
 and approved bundle inputs before running model integration checks. This
-directory includes tests that fit models or preprocessors. The LightGBM API
-smoke test uses one synthetic transaction and the real LightGBM bundle from
+directory includes tests that fit models or preprocessors. The data-flow smoke
+test fits a CatBoost feature transformer using synthetic inputs. The LightGBM
+API smoke test uses one synthetic transaction and the real LightGBM bundle from
 the configured `FDS_MODEL_ROOT` or the legacy `model_artifacts/` directory.
 
 ```bash

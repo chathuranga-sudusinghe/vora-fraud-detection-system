@@ -1,4 +1,4 @@
-﻿name: ML System CI Pipeline
+﻿name: Vora Fraud Detection System CI
 
 # Trigger pipeline on push or pull request to main and dev branches
 on:

@@ -189,37 +189,13 @@ The tables in this section record the destinations used for v0.5.0. The active p
 | Path | Responsibility |
 | --- | --- |
 | `tests/unit/` | Isolated checks and default pytest discovery |
-| `tests/integration/` | API, configuration, bundle and snapshot checks with synthetic inputs |
+| `tests/integration/` | API, configuration, bundle, snapshot, workflow and report checks with synthetic inputs |
 | `tests/model_integration/` | Owner-run checks that load trained bundles or fit models or preprocessors |
+| `tests/evaluation/` | Agent scenario and regression checks |
 | `tests/ci-selection.txt` | Reviewed list of explicit test files run in CI |
 
 The API contract module combines endpoint responses, controlled failures and
-metrics checks using predictor stubs. Some test modules still live directly
-under `tests/` pending classification and relocation.
-
-## Proposed application moves
-
-These paths are proposed for separate, approved batches. This table does not describe applied changes. Validate imports and relative paths per group. Verify installation and preserve artifact, API, and rollback contracts before accepting runtime moves.
-
-| Existing path | Proposed path |
-| --- | --- |
-| `tests/test_data_pipeline.py` | `tests/data/test_data_pipeline.py` |
-| `tests/test_catboost_tuning.py` | `tests/ml/test_catboost_tuning.py` |
-| `tests/test_catboost_tuning_report.py` | `tests/reports/test_catboost_tuning_report.py` |
-| `tests/test_controlled_weight_search.py` | `tests/ml/test_controlled_weight_search.py` |
-| `tests/test_controlled_weight_search_report.py` | `tests/reports/test_controlled_weight_search_report.py` |
-| `tests/test_cost_sensitive_policy.py` | `tests/ml/test_cost_sensitive_policy.py` |
-| `tests/test_cost_sensitive_policy_report.py` | `tests/reports/test_cost_sensitive_policy_report.py` |
-| `tests/test_data_flow_smoke_check.py` | `tests/data/test_data_flow_smoke_check.py` |
-| `tests/test_deep_learning_baseline.py` | `tests/ml/test_deep_learning_baseline.py` |
-| `tests/test_deep_learning_baseline_report.py` | `tests/reports/test_deep_learning_baseline_report.py` |
-| `tests/test_false_negative_analysis.py` | `tests/ml/test_false_negative_analysis.py` |
-| `tests/test_false_negative_analysis_report.py` | `tests/reports/test_false_negative_analysis_report.py` |
-| `tests/test_final_policy_validation.py` | `tests/ml/test_final_policy_validation.py` |
-| `tests/test_final_policy_validation_report.py` | `tests/reports/test_final_policy_validation_report.py` |
-| `tests/test_model_family_comparison.py` | `tests/ml/test_model_family_comparison.py` |
-| `tests/test_model_family_comparison_report.py` | `tests/reports/test_model_family_comparison_report.py` |
-| `tests/test_recall_improvement.py` | `tests/ml/test_recall_improvement.py` |
-| `tests/test_recall_improvement_report.py` | `tests/reports/test_recall_improvement_report.py` |
-| `tests/test_threshold_selection_report.py` | `tests/reports/test_threshold_selection_report.py` |
-| `tests/test_train_lgbm_candidate.py` | `tests/ml/test_train_lgbm_candidate.py` |
+metrics checks using predictor stubs. The data schema and stubbed LightGBM
+candidate tests live under `tests/unit/`. CI runs the files listed in
+`tests/ci-selection.txt`. The other integration modules include synthetic
+training-workflow and report checks, including a test that requires Torch.
