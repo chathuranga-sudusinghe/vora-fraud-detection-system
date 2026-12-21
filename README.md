@@ -39,7 +39,7 @@ The planned `v1.0.0` workflow helps an analyst decide which transactions to revi
 
 - **Prediction serving.** FastAPI serves LightGBM at `POST /predict` and CatBoost at `POST /predict/catboost`. The [API contract](docs/interfaces/prediction-api.md) describes their request and response formats.
 - **ML and data.** The [ML pipeline](docs/architecture/ml-pipeline.md) and [data lakehouse](docs/architecture/data-lakehouse.md) cover feature processing, model experiments, and batch scoring.
-- **Local development.** Docker Compose starts the standalone scoring API by default. The optional `integration` profile starts the local Kafka broker and UI for future integration work.
+- **Local development.** Run `uv run --no-sync vora-fds-dev` from the repository root after installing the project to start the CatBoost-only API with reload. The optional Docker Compose `integration` profile starts the local Kafka broker and UI. See the [local API guide](docs/operations/local-development.md#start-the-local-api-with-reload).
 - **Monitoring.** FastAPI exposes `/health` and Prometheus metrics. The [monitoring and rollback guide](docs/operations/monitoring-and-rollback.md) covers model-labelled metrics and the Grafana dashboard definition.
 
 ## Architecture
@@ -82,6 +82,10 @@ The proposed queue prioritizes work for a human analyst. The release scope exclu
 
 The [test suite](tests/) includes API, feature and artifact contract, model workflow, and monitoring checks. The [historical evidence](docs/evidence/legacy-readme.md) preserves earlier benchmark and validation results. The next evaluation will compare candidate models under the same time windows and review budgets, with separate unit checks and model-artifact integration checks. See the [evaluation scope](docs/planning/review-capacity.md#fresh-training-and-evaluation).
 
+Run the [unit tests](tests/unit/) with `uv run --no-sync pytest tests/unit`.
+The [local development guide](docs/operations/local-development.md#model-free-checks)
+lists the CI command and the requirements for model integration tests.
+
 ## Technology stack and repository layout
 
 | Path | Purpose |
@@ -89,7 +93,7 @@ The [test suite](tests/) includes API, feature and artifact contract, model work
 | `src/vora_fds/serving/` | FastAPI, streaming, prediction, and runtime metrics |
 | `src/vora_fds/` | Installed data, training, evaluation, bundle, and reporting modules |
 | `src/ml/training/` | Legacy serialized transformer import compatibility |
-| `configs/`, `lakehouse/` | Configuration and data stages |
+| `configs/`, `lakehouse/` | Optional CatBoost feature YAML and data stages. The locked environment uses [built-in feature defaults](docs/architecture/repository-layout.md#configuration) because it does not include PyYAML. |
 | `artifacts/models/`, `artifacts/metrics/`, `model_artifacts/` | New serving bundles, writable metrics, and legacy bundles |
 | `monitoring/` | Prometheus and Grafana configuration |
 | `deploy/docker/` | API and streaming image definitions |

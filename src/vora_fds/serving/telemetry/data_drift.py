@@ -31,7 +31,6 @@ def detect_drift(train_df: pd.DataFrame, prod_df: pd.DataFrame):
     drift_report = {}
 
     for col in train_df.columns:
-
         psi = calculate_psi(train_df[col], prod_df[col])
 
         if psi < 0.1:

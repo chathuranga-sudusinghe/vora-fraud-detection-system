@@ -12,11 +12,9 @@
 # lakehouse/processed/test_merged.parquet
 # ------------------------------------------------------------
 
-from pathlib import Path
 import pandas as pd
 
 from vora_fds.paths import workspace_root
-
 
 # ------------------------------------------------------------
 # Directory definitions
@@ -27,6 +25,7 @@ PROJECT_ROOT = workspace_root()
 EXTERNAL_DIR = PROJECT_ROOT / "lakehouse" / "external"
 
 PROCESSED_DIR = PROJECT_ROOT / "lakehouse" / "processed"
+
 
 # ------------------------------------------------------------
 # Load parquet file from external dataset
@@ -46,16 +45,17 @@ def load_external_data(filename: str) -> pd.DataFrame:
         Loaded dataset
     """
 
-    file_path = EXTERNAL_DIR / filename    # build path using pathlib
+    file_path = EXTERNAL_DIR / filename  # build path using pathlib
 
-     # pathlib uses the "/" operator to join paths cleanly
+    # pathlib uses the "/" operator to join paths cleanly
     # instead of os.path.join() :contentReference[oaicite:0]{index=0}
 
     if not file_path.exists():
         raise FileNotFoundError(f"File not found: {file_path}")
-    
+
     # pandas automatically reads parquet into a DataFrame :contentReference[oaicite:1]{index=1}
     return pd.read_parquet(file_path)
+
 
 # ------------------------------------------------------------
 # Merge test datasets
@@ -79,6 +79,7 @@ def merge_test_data() -> pd.DataFrame:
 
     return df_merged
 
+
 # ------------------------------------------------------------
 # Basic data cleaning
 # ------------------------------------------------------------
@@ -91,6 +92,7 @@ def basic_cleaning(df: pd.DataFrame) -> pd.DataFrame:
 
     return df
 
+
 # ------------------------------------------------------------
 # Save processed dataset
 # ------------------------------------------------------------
@@ -101,6 +103,7 @@ def save_processed(df: pd.DataFrame) -> None:
     df.to_parquet(output_path, index=False)
 
     print(f"Processed test batch saved to: {output_path}")
+
 
 # ------------------------------------------------------------
 # Main pipeline execution
@@ -114,6 +117,7 @@ def main():
 
     # Step 3 — save processed output
     save_processed(df_clean)
+
 
 # ------------------------------------------------------------
 # Script entry point

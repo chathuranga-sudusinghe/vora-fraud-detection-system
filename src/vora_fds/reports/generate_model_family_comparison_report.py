@@ -5,7 +5,6 @@ from typing import Any
 
 from vora_fds.paths import workspace_root
 
-
 PROJECT_ROOT = workspace_root()
 
 from vora_fds.experiments.model_family_comparison import (
@@ -13,9 +12,12 @@ from vora_fds.experiments.model_family_comparison import (
     run_model_family_comparison_experiment,
 )
 
-
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "model-family-comparison.md"
+    PROJECT_ROOT
+    / "docs"
+    / "evidence"
+    / "model-selection"
+    / "model-family-comparison.md"
 )
 POLICY_COLUMNS = [
     "model_family",
@@ -68,8 +70,10 @@ def build_model_family_comparison_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Purpose",
             "",
-            "This report compares LightGBM, XGBoost, and CatBoost candidates under "
-            "the same data flow and business alert-rate constraint.",
+            (
+                "This report compares LightGBM, XGBoost, and CatBoost candidates under "
+                "the same data flow and business alert-rate constraint."
+            ),
             "",
             "## Safety Scope",
             "",
@@ -94,7 +98,9 @@ def build_model_family_comparison_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Candidate Summary",
             "",
-            _markdown_table(_candidate_summary_rows(summary["candidates"]), SUMMARY_COLUMNS),
+            _markdown_table(
+                _candidate_summary_rows(summary["candidates"]), SUMMARY_COLUMNS
+            ),
             "",
             "## Best Policy Under Alert Constraint",
             "",
@@ -162,9 +168,7 @@ def _candidate_summary_rows(candidates: list[dict[str, Any]]) -> list[dict[str, 
 
 def _best_policy_text(best_policy: dict[str, Any] | None) -> str:
     if best_policy is None:
-        return (
-            f"No candidate satisfied max_alert_rate <= {MODEL_FAMILY_MAX_ALERT_RATE:.4f}."
-        )
+        return f"No candidate satisfied max_alert_rate <= {MODEL_FAMILY_MAX_ALERT_RATE:.4f}."
     return _markdown_table([best_policy], POLICY_COLUMNS)
 
 
@@ -186,10 +190,7 @@ def _format(value: Any) -> str:
 
 def main() -> int:
     result = generate_model_family_comparison_report()
-    print(
-        "model-family comparison report written to "
-        f"{result['output_path']}."
-    )
+    print(f"model-family comparison report written to {result['output_path']}.")
     return 0
 
 

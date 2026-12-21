@@ -122,7 +122,9 @@ def load_full_dataset(dataset_path: str | Path) -> pd.DataFrame:
         )
 
 
-def load_catboost_candidate_split(path: Path, expected_sha256: str) -> tuple[pd.DataFrame, str]:
+def load_catboost_candidate_split(
+    path: Path, expected_sha256: str
+) -> tuple[pd.DataFrame, str]:
     """Read an approved split and hash the same open file."""
     suffix = path.suffix.lower()
     if suffix not in {".csv", ".parquet"}:
@@ -131,7 +133,9 @@ def load_catboost_candidate_split(path: Path, expected_sha256: str) -> tuple[pd.
         before = fstat(source.fileno())
         digest = file_sha256(source)
         if digest != expected_sha256:
-            raise ValueError(f"CatBoost split does not match the approved SHA-256: {path.name}.")
+            raise ValueError(
+                f"CatBoost split does not match the approved SHA-256: {path.name}."
+            )
         source.seek(0)
         if suffix == ".parquet":
             frame = pd.read_parquet(source, engine="pyarrow")
@@ -143,7 +147,9 @@ def load_catboost_candidate_split(path: Path, expected_sha256: str) -> tuple[pd.
     return frame, digest
 
 
-def validate_catboost_candidate_splits(train: pd.DataFrame, validation: pd.DataFrame) -> None:
+def validate_catboost_candidate_splits(
+    train: pd.DataFrame, validation: pd.DataFrame
+) -> None:
     """Check the approved Train and Validation inputs without reading Test."""
     for name, frame in (("Train", train), ("Validation", validation)):
         validate_time_split_required_columns(frame)
@@ -156,9 +162,10 @@ def validate_catboost_candidate_splits(train: pd.DataFrame, validation: pd.DataF
         if ids.isna().any() or not ids.is_unique:
             raise ValueError(f"{name} requires nonmissing, unique transaction IDs.")
         times = frame[TIME_COLUMN]
-        if not pd.api.types.is_numeric_dtype(times) or not np.isfinite(
-            times.to_numpy(dtype=float, na_value=np.nan)
-        ).all():
+        if (
+            not pd.api.types.is_numeric_dtype(times)
+            or not np.isfinite(times.to_numpy(dtype=float, na_value=np.nan)).all()
+        ):
             raise ValueError(f"{name} requires finite numeric {TIME_COLUMN} values.")
         labels = frame[TARGET_COLUMN]
         if labels.isna().any() or set(labels.unique()) != {0, 1}:
@@ -199,7 +206,9 @@ def _validate_raw_input_schema(name: str, frame: pd.DataFrame) -> None:
         )
     ]
     if wrong_type:
-        raise ValueError(f"{name} raw inputs have unexpected dtypes: {wrong_type[:10]}.")
+        raise ValueError(
+            f"{name} raw inputs have unexpected dtypes: {wrong_type[:10]}."
+        )
 
 
 def _has_supported_dtype(dtype: Any, *, text: bool) -> bool:
@@ -282,7 +291,9 @@ def sort_by_transaction_time(
     """Return a stable TransactionDT-sorted copy without shuffling."""
 
     if time_column not in df.columns:
-        raise ValueError(f"Missing required chronological split columns: ['{time_column}']")
+        raise ValueError(
+            f"Missing required chronological split columns: ['{time_column}']"
+        )
 
     return df.sort_values(time_column, kind="mergesort").reset_index(drop=True)
 
@@ -381,7 +392,9 @@ def validate_experiment_artifact_paths(artifact_paths: dict[str, Path]) -> None:
         artifact_name = artifact_path.name
         artifact_stem = artifact_path.stem
 
-        if artifact_name in LEGACY_LIGHTGBM_ARTIFACT_NAMES or artifact_stem.endswith("_v1"):
+        if artifact_name in LEGACY_LIGHTGBM_ARTIFACT_NAMES or artifact_stem.endswith(
+            "_v1"
+        ):
             raise ValueError(
                 f"Unsafe experiment artifact path for {name}: {artifact_path}. "
                 "Candidate training must not write or target legacy LightGBM artifacts."
@@ -417,7 +430,9 @@ def inspect_lightgbm_experiment_features(
     feature_transformer = transformer or CatBoostFeatureTransformer()
     X_train_transformed = feature_transformer.fit_transform(X_train)
     X_val_transformed = feature_transformer.transform(X_val)
-    X_test_transformed = feature_transformer.transform(X_test) if X_test is not None else None
+    X_test_transformed = (
+        feature_transformer.transform(X_test) if X_test is not None else None
+    )
 
     summary: dict[str, Any] = {
         "feature_engineering_version": "catboost_features",
@@ -479,14 +494,20 @@ def run_lightgbm_experiment(
     X_test_transformed = transformer.transform(splits["X_test"])
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
+        col
+        for col in transformer.categorical_columns_
+        if col in X_train_transformed.columns
     ]
-    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
-    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
-        X_train=X_train_transformed,
-        X_val=X_val_transformed,
-        X_test=X_test_transformed,
-        categorical_cols=categorical_cols,
+    validate_feature_columns_match(
+        X_train_transformed, X_val_transformed, X_test_transformed
+    )
+    X_train_transformed, X_val_transformed, X_test_transformed = (
+        align_categorical_features_for_lightgbm(
+            X_train=X_train_transformed,
+            X_val=X_val_transformed,
+            X_test=X_test_transformed,
+            categorical_cols=categorical_cols,
+        )
     )
     model, val_proba = fit_lightgbm_candidate(
         X_train=X_train_transformed,

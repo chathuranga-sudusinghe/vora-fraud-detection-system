@@ -56,14 +56,18 @@ def validate_catboost_bundle_directory(artifact_dir: str | Path) -> dict[str, An
     if not directory.is_dir():
         raise ValueError(f"Bundle directory does not exist: {directory}")
     paths = {name: directory / name for name in CATBOOST_BUNDLE_FILES.values()}
-    invalid = [name for name, path in paths.items() if path.is_symlink() or not path.is_file()]
+    invalid = [
+        name for name, path in paths.items() if path.is_symlink() or not path.is_file()
+    ]
     if invalid:
         raise ValueError(f"Bundle requires regular files: {sorted(invalid)}")
 
     def read_json(name: str) -> Any:
         return json.loads(paths[name].read_text(encoding="utf-8"))
 
-    result = _validate_bundle_metadata(CATBOOST_BUNDLE_FILES, read_json, allow_pending_test=True)
+    result = _validate_bundle_metadata(
+        CATBOOST_BUNDLE_FILES, read_json, allow_pending_test=True
+    )
     if result["model_version"].startswith("catboost-"):
         _validate_candidate_manifest(
             directory,
@@ -76,9 +80,13 @@ def validate_catboost_bundle_directory(artifact_dir: str | Path) -> dict[str, An
     transformer = _load_joblib_path(paths[CATBOOST_BUNDLE_FILES["transformer"]])
     model = _load_joblib_path(paths[CATBOOST_BUNDLE_FILES["model"]])
     if getattr(transformer, "feature_names_", None) != columns:
-        raise ValueError("CatBoost transformer feature order differs from feature_columns.json")
+        raise ValueError(
+            "CatBoost transformer feature order differs from feature_columns.json"
+        )
     if getattr(model, "feature_names_", None) != columns:
-        raise ValueError("CatBoost model feature order differs from feature_columns.json")
+        raise ValueError(
+            "CatBoost model feature order differs from feature_columns.json"
+        )
     return {"artifact_dir": str(directory), **result}
 
 
@@ -119,7 +127,9 @@ def _validate_candidate_manifest(
         or (pending_test and "test_metrics" in metrics)
         or (not pending_test and not isinstance(metrics.get("test_metrics"), dict))
     ):
-        raise ValueError("CatBoost candidate manifest does not match the bundle metadata.")
+        raise ValueError(
+            "CatBoost candidate manifest does not match the bundle metadata."
+        )
     if metrics != report or any(
         metadata.get(name) != value for name, value in report.items()
     ):
@@ -165,31 +175,56 @@ def _is_utc_timestamp(value: Any) -> bool:
 
 
 def _validate_candidate_inputs(inputs: Any) -> None:
-    if not isinstance(inputs, dict) or inputs.get("release_target") != CATBOOST_RELEASE_TARGET:
-        raise ValueError("CatBoost candidate manifest must identify the v0.5.0 release target.")
+    if (
+        not isinstance(inputs, dict)
+        or inputs.get("release_target") != CATBOOST_RELEASE_TARGET
+    ):
+        raise ValueError(
+            "CatBoost candidate manifest must identify the v0.5.0 release target."
+        )
     if inputs.get("execution_device") not in ("CPU", "GPU"):
-        raise ValueError("CatBoost candidate manifest must identify the execution device.")
+        raise ValueError(
+            "CatBoost candidate manifest must identify the execution device."
+        )
     train = _validate_split_record(inputs.get("train"), "Train")
     validation = _validate_split_record(inputs.get("validation"), "Validation")
     if train["path"] == validation["path"] or train["sha256"] == validation["sha256"]:
-        raise ValueError("CatBoost manifest must identify distinct Train and Validation inputs.")
+        raise ValueError(
+            "CatBoost manifest must identify distinct Train and Validation inputs."
+        )
     if train["last_transaction_dt"] >= validation["first_transaction_dt"]:
-        raise ValueError("CatBoost manifest must record Train timestamps before Validation.")
+        raise ValueError(
+            "CatBoost manifest must record Train timestamps before Validation."
+        )
 
     versions = inputs.get("dependency_versions")
-    required_packages = {"python", "catboost", "joblib", "numpy", "pandas", "scikit-learn"}
-    if any(Path(split["path"]).suffix.lower() == ".parquet" for split in (train, validation)):
+    required_packages = {
+        "python",
+        "catboost",
+        "joblib",
+        "numpy",
+        "pandas",
+        "scikit-learn",
+    }
+    if any(
+        Path(split["path"]).suffix.lower() == ".parquet"
+        for split in (train, validation)
+    ):
         required_packages.add("pyarrow")
     if not isinstance(versions, dict) or any(
         not isinstance(versions.get(package), str) or not versions[package].strip()
         for package in required_packages
     ):
-        raise ValueError("CatBoost candidate manifest is missing required dependency versions.")
+        raise ValueError(
+            "CatBoost candidate manifest is missing required dependency versions."
+        )
 
 
 def _validate_split_record(record: Any, role: str) -> dict[str, Any]:
     if not isinstance(record, dict):
-        raise TypeError(f"CatBoost candidate manifest must contain a {role} split record.")
+        raise TypeError(
+            f"CatBoost candidate manifest must contain a {role} split record."
+        )
     name = record.get("path")
     if (
         not isinstance(name, str)
@@ -197,7 +232,9 @@ def _validate_split_record(record: Any, role: str) -> dict[str, Any]:
         or ".." in Path(name).parts
         or Path(name).suffix.lower() not in {".csv", ".parquet"}
     ):
-        raise ValueError(f"CatBoost manifest requires a repository-relative {role} split path.")
+        raise ValueError(
+            f"CatBoost manifest requires a repository-relative {role} split path."
+        )
     digest = record.get("sha256")
     if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise ValueError(f"CatBoost manifest requires a valid {role} SHA-256.")
@@ -206,7 +243,10 @@ def _validate_split_record(record: Any, role: str) -> dict[str, Any]:
         raise ValueError(f"CatBoost manifest requires a positive {role} row count.")
     first: Any = record.get("first_transaction_dt")
     last: Any = record.get("last_transaction_dt")
-    if any(type(value) not in (int, float) or not math.isfinite(value) for value in (first, last)):
+    if any(
+        type(value) not in (int, float) or not math.isfinite(value)
+        for value in (first, last)
+    ):
         raise ValueError(f"CatBoost manifest requires finite {role} timestamp bounds.")
     if first > last:
         raise ValueError(f"CatBoost manifest has reversed {role} timestamp bounds.")
@@ -228,7 +268,9 @@ def _validate_bundle_metadata(
             f"{feature_name} must contain exactly "
             f"{EXPECTED_FEATURE_COUNT} ordered features; found {len(feature_columns)}"
         )
-    if any(not isinstance(col, str) or not col for col in feature_columns) or len(set(feature_columns)) != len(feature_columns):
+    if any(not isinstance(col, str) or not col for col in feature_columns) or len(
+        set(feature_columns)
+    ) != len(feature_columns):
         raise ValueError(f"{feature_name} must contain unique, nonempty feature names")
 
     threshold_name = filenames["threshold"]
@@ -244,12 +286,16 @@ def _validate_bundle_metadata(
         read_json(report_name), report_name, allow_pending_test=allow_pending_test
     )
     if pending_test != (metadata.get("test_evaluation_status") == "pending"):
-        raise ValueError("CatBoost metadata and report must agree on Test evaluation status.")
+        raise ValueError(
+            "CatBoost metadata and report must agree on Test evaluation status."
+        )
     if pending_test and (
         not metadata["model_version"].startswith("catboost-")
         or "test_metrics" in metadata
     ):
-        raise ValueError("CatBoost candidate metadata must leave Test evaluation pending.")
+        raise ValueError(
+            "CatBoost candidate metadata must leave Test evaluation pending."
+        )
 
     result = {
         "feature_count": len(feature_columns),
@@ -325,22 +371,23 @@ def _validate_evaluation_report(
         raise ValueError(f"{source_name} must contain a JSON object")
     if evaluation_report.get("test_evaluation_status") == "pending":
         if not allow_pending_test:
-            raise ValueError("Use the candidate directory validator while Test is pending.")
+            raise ValueError(
+                "Use the candidate directory validator while Test is pending."
+            )
         if not isinstance(evaluation_report.get("validation_metrics"), dict):
-            raise ValueError(f"{source_name} must contain validation_metrics as an object")
+            raise ValueError(
+                f"{source_name} must contain validation_metrics as an object"
+            )
         if "test_metrics" in evaluation_report:
-            raise ValueError(f"{source_name} cannot contain test_metrics while Test is pending")
+            raise ValueError(
+                f"{source_name} cannot contain test_metrics while Test is pending"
+            )
         return True
     for field_name in ("validation_metrics", "test_metrics"):
         if field_name not in evaluation_report:
-            raise ValueError(
-                f"{source_name} is missing {field_name}"
-            )
+            raise ValueError(f"{source_name} is missing {field_name}")
         if not isinstance(evaluation_report[field_name], dict):
-            raise ValueError(
-                f"{source_name} {field_name} must be an object"
-            )
-
+            raise ValueError(f"{source_name} {field_name} must be an object")
 
     return False
 
@@ -363,11 +410,12 @@ def _load_joblib_path(path: Path) -> Any:
         return joblib.load(path)
 
     original_posix_path = pathlib.PosixPath
-    pathlib.PosixPath = pathlib.WindowsPath
+    # Load older bundles that contain POSIX paths on Windows.
+    pathlib.PosixPath = pathlib.WindowsPath  # type: ignore[misc]
     try:
         return joblib.load(path)
     finally:
-        pathlib.PosixPath = original_posix_path
+        pathlib.PosixPath = original_posix_path  # type: ignore[misc]
 
 
 def parse_args() -> argparse.Namespace:
@@ -379,7 +427,9 @@ def parse_args() -> argparse.Namespace:
         "--artifact-zip",
         help="Path to a CatBoost bundle zip.",
     )
-    bundle.add_argument("--artifact-dir", help="Path to a newly generated CatBoost bundle directory.")
+    bundle.add_argument(
+        "--artifact-dir", help="Path to a newly generated CatBoost bundle directory."
+    )
     return parser.parse_args()
 
 

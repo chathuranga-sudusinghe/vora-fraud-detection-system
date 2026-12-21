@@ -5,7 +5,6 @@ import pytest
 
 from vora_fds.agents import FraudAgent
 
-
 SCENARIO_PATH = Path(__file__).parent / "scenarios" / "fraud_agent_eval_cases.json"
 
 
@@ -20,8 +19,7 @@ def test_fraud_agent_regression_scenarios(scenario):
         max_steps=scenario["max_steps"],
     )
     searchable_text = " ".join(
-        str(result[field]).lower()
-        for field in ("decision", "reasoning", "limitations")
+        str(result[field]).lower() for field in ("decision", "reasoning", "limitations")
     )
 
     assert result["tool_used"] == scenario["expected_tool"]

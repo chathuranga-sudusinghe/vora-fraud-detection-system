@@ -32,10 +32,11 @@ python --version
 uv pip check --python .venv/bin/python
 ```
 
-The Bash prompt displays `(vora-fds)` after activating an environment created with this command. The default install includes
-pytest, Ruff, and mypy. Use `uv sync --locked --python 3.12 --group offline` when
-the authorized workflow needs Parquet preparation or XGBoost comparison tooling.
-The Owner's full pytest suite also needs this group for its Parquet checks.
+The Bash prompt displays `(vora-fds)` after activating an environment created with this command.
+The default install includes pytest, Ruff, and mypy. Use
+`uv sync --locked --python 3.12 --group parquet` to add PyArrow for the CI checks.
+Use `uv sync --locked --python 3.12 --group offline` for authorized workflows
+that also need XGBoost. The `offline` group includes `parquet`.
 
 ### Verify a clean package install
 
@@ -102,19 +103,66 @@ PY
 
 ### Model-free checks
 
-Run the same checks as CI from the repository root with the locked environment.
+From the repository root, use the existing locked environment. The CI test
+selection requires the `parquet` group for the snapshot publisher tests.
 
 ```bash
-uv run --locked python -c 'from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer'
-uv run --locked ruff check tests/test_api_contract.py
-uv run --locked ruff format --check tests/test_api_contract.py
-MYPYPATH=src uv run --locked mypy --explicit-package-bases --follow-imports=silent src/vora_fds/serving/main.py tests/test_api_contract.py
-uv run --locked pytest tests/test_api_contract.py tests/test_grafana_dashboard.py tests/test_model_bundle_paths.py tests/test_predict_catboost.py
+uv run --no-sync pytest tests/unit
+uv run --no-sync python -I -B scripts/run_ci_tests.py
 ```
 
-The Kafka import check needs no broker. The API and bundle-path tests use stubs
-and purpose-built fixtures. The Owner runs the full pytest suite and checks that
-use project models or data.
+CI also runs these checks against the same installed dependencies. The Kafka
+import check needs no broker.
+
+```bash
+uv run --no-sync python -c 'from kafka import KafkaAdminClient, KafkaConsumer, KafkaProducer'
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check src tests
+uv run --no-sync mypy
+```
+
+Use `uv run --no-sync ruff format src tests` to apply formatting. The
+`--check` form verifies formatting without rewriting files. Ruff excludes
+historical notebooks. Mypy checks `src/`, `scripts/`, `tests/unit/`, and
+`tests/integration/`. Both tools store their caches under ignored `tmp/`.
+
+The CI runner validates the paths in [the test manifest](../../tests/ci-selection.txt)
+before launching pytest. The manifest includes the data schema and stubbed
+LightGBM candidate unit tests and the transaction snapshot integration tests.
+Select other integration modules individually after checking their requirements,
+including optional Torch for the neural-network construction test.
+
+Each CI run uses a unique fixture directory under
+ignored `tmp/ci/`. The runner retains directories from successful, failed, and
+interrupted runs. Remove an individual run directory manually when its output
+is no longer needed. GitHub Actions manages its runner workspace. Bare pytest
+selects only `tests/unit/` and uses pytest's usual temporary storage.
+
+To check just the snapshot publisher in the same environment:
+
+```bash
+uv run --no-sync pytest tests/integration/test_publish_transaction_snapshot.py
+```
+
+### Owner-run tests
+
+From the repository root, verify the required dependencies, permitted data,
+and approved bundle inputs before running model integration checks. This
+directory includes tests that fit models or preprocessors. The data-flow smoke
+test fits a CatBoost feature transformer using synthetic inputs. The LightGBM
+API smoke test uses one synthetic transaction and the real LightGBM bundle from
+the configured `FDS_MODEL_ROOT` or the legacy `model_artifacts/` directory.
+
+```bash
+uv run --no-sync pytest tests/model_integration
+```
+
+Run the full suite explicitly with the approved inputs and dependencies for
+all selected tests. This includes model integration and evaluation scenarios.
+
+```bash
+uv run --no-sync pytest tests
+```
 
 ### Build both images
 
@@ -152,9 +200,10 @@ root throughout a batch run.
 With the variable set, LightGBM checks for the model, transformer, feature
 columns, threshold, and metadata files
 before loading a model or transformer. Batch jobs check before reading data or
-writing outputs. CatBoost checks its bundle on the first scoring request, so
-`/health` can still report that the API is running while CatBoost scoring
-returns an error. A configured root selects the canonical bundle layout for both models.
+writing outputs. CatBoost checks its bundle on the first scoring request.
+`/health` reports that the API is running, and `POST /predict/catboost`
+returns HTTP 503 if required bundle files are missing. A configured root
+selects the canonical bundle layout for both models.
 
 With the variable unset, LightGBM reads `model_artifacts/` and CatBoost reads
 `artifacts/models/catboost/`.
@@ -326,7 +375,33 @@ Record score parity separately if a reference score and tolerance are
 approved. The rehearsal performs CPU inference without opening the held-out
 Test partition.
 
-## Start the API
+## Start the local API with reload
+
+From the repository root, install the new launcher if the environment was
+synced before this change. The inexact sync retains installed optional
+packages such as XGBoost.
+
+```bash
+uv sync --locked --inexact --group parquet
+```
+
+Then start the API:
+
+```bash
+uv run --no-sync vora-fds-dev
+```
+
+The launcher binds to `127.0.0.1:8000`, watches `src/` for changes, and defaults
+to CatBoost-only mode. An explicit `FDS_SCORING_MODE` takes precedence. The API
+accepts `dual` or `catboost-only`. In CatBoost-only mode, `/health` and `/docs`
+are available without a bundle, and the LightGBM `POST /predict` route is
+disabled.
+
+For CatBoost scoring, use the default `artifacts/models/catboost/` bundle
+directory or set `FDS_MODEL_ROOT` to the parent of a `catboost/` bundle
+directory. The Owner verifies scoring with an approved trained bundle.
+
+## Start the API with Docker Compose
 
 From the repository root:
 

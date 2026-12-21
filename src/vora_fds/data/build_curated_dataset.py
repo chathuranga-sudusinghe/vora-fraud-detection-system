@@ -1,16 +1,14 @@
-from pathlib import Path
-import pandas as pd
 import logging
 
-from vora_fds.paths import workspace_root
+import pandas as pd
 
+from vora_fds.paths import workspace_root
 
 # -------------------------------------------------
 # Logging Setup
 # -------------------------------------------------
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s"
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -66,10 +64,7 @@ def merge_datasets(foundation: pd.DataFrame, behavioral: pd.DataFrame) -> pd.Dat
 
     # Left merge (foundation is truth)
     curated = foundation.merge(
-        behavioral,
-        on="TransactionID",
-        how="left",
-        validate="one_to_one"
+        behavioral, on="TransactionID", how="left", validate="one_to_one"
     )
 
     logger.info(f"Curated dataset shape: {curated.shape}")
@@ -90,7 +85,6 @@ def save_dataset(df: pd.DataFrame):
 # Main
 # -------------------------------------------------
 if __name__ == "__main__":
-
     foundation_df, behavioral_df = load_datasets()
     curated_df = merge_datasets(foundation_df, behavioral_df)
     save_dataset(curated_df)

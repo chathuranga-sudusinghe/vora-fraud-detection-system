@@ -3,7 +3,7 @@ import math
 import pathlib
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import joblib
 import pandas as pd
@@ -11,6 +11,7 @@ import pandas as pd
 from vora_fds.serving.model_bundles import (
     CATBOOST_BUNDLE_DIR,
     CATBOOST_BUNDLE_FILES,
+    CatBoostBundleUnavailable,
     configured_model_root,
     is_catboost_model_version,
 )
@@ -41,12 +42,18 @@ class CatBoostPredictor:
 
         if self.feature_engine is None or self.model is None:
             raise RuntimeError("CatBoost artifacts are not loaded")
-        if self.feature_columns is None or self.threshold is None or self.metadata is None:
+        if (
+            self.feature_columns is None
+            or self.threshold is None
+            or self.metadata is None
+        ):
             raise RuntimeError("CatBoost metadata is not loaded")
 
         transformed = self.feature_engine.transform(input_df)
         missing_features = [
-            feature for feature in self.feature_columns if feature not in transformed.columns
+            feature
+            for feature in self.feature_columns
+            if feature not in transformed.columns
         ]
         if missing_features:
             raise ValueError(
@@ -88,7 +95,7 @@ class CatBoostPredictor:
             str(path) for path in artifact_paths.values() if not path.exists()
         ]
         if missing_paths:
-            raise FileNotFoundError(
+            raise CatBoostBundleUnavailable(
                 f"Missing CatBoost artifact files: {missing_paths}"
             )
 
@@ -130,7 +137,7 @@ class CatBoostPredictor:
             or abs(self.threshold - EXPECTED_THRESHOLD) > 1e-12
         ):
             raise ValueError("CatBoost threshold file threshold must be 0.10")
-        metadata_threshold = float(self.metadata.get("threshold"))
+        metadata_threshold = float(cast("str | float", self.metadata.get("threshold")))
         if (
             not math.isfinite(metadata_threshold)
             or abs(metadata_threshold - EXPECTED_THRESHOLD) > 1e-12
@@ -148,8 +155,9 @@ def _load_joblib_path(path: Path) -> Any:
         return joblib.load(path)
 
     original_posix_path = pathlib.PosixPath
-    pathlib.PosixPath = pathlib.WindowsPath
+    # Load older bundles that contain POSIX paths on Windows.
+    pathlib.PosixPath = pathlib.WindowsPath  # type: ignore[misc]
     try:
         return joblib.load(path)
     finally:
-        pathlib.PosixPath = original_posix_path
+        pathlib.PosixPath = original_posix_path  # type: ignore[misc]

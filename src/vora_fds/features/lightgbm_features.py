@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import logging
-from typing import Dict, List, Tuple
+from typing import ClassVar
 
-import numpy as np
 import pandas as pd
-
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -14,6 +12,7 @@ logger.setLevel(logging.INFO)
 # ============================================================
 # Custom Exceptions
 # ============================================================
+
 
 class FeatureEngineeringError(Exception):
     """Base exception for feature engineering errors."""
@@ -26,6 +25,7 @@ class SchemaMismatchError(FeatureEngineeringError):
 # ============================================================
 # Fraud Feature Engineering Engine (LightGBM)
 # ============================================================
+
 
 class FraudFeatureEngineeringEngine:
     """
@@ -43,7 +43,7 @@ class FraudFeatureEngineeringEngine:
         - Align schema
     """
 
-    REQUIRED_COLUMNS = [
+    REQUIRED_COLUMNS: ClassVar[list[str]] = [
         "TransactionDT",
         "TransactionAmt",
         "card1",
@@ -59,19 +59,19 @@ class FraudFeatureEngineeringEngine:
     def __init__(self) -> None:
 
         # Schema
-        self.feature_schema: List[str] = []
-        self.categorical_cols: List[str] = []
-        self.category_levels: Dict[str, List[str]] = {}
+        self.feature_schema: list[str] = []
+        self.categorical_cols: list[str] = []
+        self.category_levels: dict[str, list[str]] = {}
 
         # Frequency Encoding
         self.freq_cols = ["card1", "card2", "card3", "card4"]
-        self.freq_maps: Dict[str, Dict] = {}
+        self.freq_maps: dict[str, dict] = {}
 
         # UID Aggregations
-        self.uid_txn_count_map: Dict[str, int] = {}
-        self.uid_amt_mean_map: Dict[str, float] = {}
-        self.uid_amt_std_map: Dict[str, float] = {}
-        self.uid_amt_median_map: Dict[str, float] = {}
+        self.uid_txn_count_map: dict[str, int] = {}
+        self.uid_amt_mean_map: dict[str, float] = {}
+        self.uid_amt_std_map: dict[str, float] = {}
+        self.uid_amt_median_map: dict[str, float] = {}
 
         self.global_amt_mean: float = 0.0
         self.global_amt_std: float = 1.0
@@ -83,13 +83,9 @@ class FraudFeatureEngineeringEngine:
     # ============================================================
 
     def _validate_input(self, X: pd.DataFrame) -> None:
-        missing_cols = [
-            col for col in self.REQUIRED_COLUMNS if col not in X.columns
-        ]
+        missing_cols = [col for col in self.REQUIRED_COLUMNS if col not in X.columns]
         if missing_cols:
-            raise SchemaMismatchError(
-                f"Missing required columns: {missing_cols}"
-            )
+            raise SchemaMismatchError(f"Missing required columns: {missing_cols}")
 
     def _add_frequency_features(self, X: pd.DataFrame) -> None:
         for col in self.freq_cols:
@@ -103,15 +99,22 @@ class FraudFeatureEngineeringEngine:
         X["uid_txn_count"] = uid.map(self.uid_txn_count_map).fillna(1)
         X["uid_amt_mean"] = uid.map(self.uid_amt_mean_map).fillna(self.global_amt_mean)
         X["uid_amt_std"] = uid.map(self.uid_amt_std_map).fillna(self.global_amt_std)
-        X["uid_amt_median"] = uid.map(self.uid_amt_median_map).fillna(self.global_amt_mean)
-        X["uid_amt_deviation"] = (
-            (X["TransactionAmt"] - X["uid_amt_mean"]) / (X["uid_amt_std"] + 1e-6)
+        X["uid_amt_median"] = uid.map(self.uid_amt_median_map).fillna(
+            self.global_amt_mean
+        )
+        X["uid_amt_deviation"] = (X["TransactionAmt"] - X["uid_amt_mean"]) / (
+            X["uid_amt_std"] + 1e-6
         )
 
         # Older serialized transformers lack this flag and keep their original dtypes.
         if getattr(self, "_stable_feature_dtypes", False):
             X["uid_txn_count"] = X["uid_txn_count"].astype("int64")
-            for col in ("uid_amt_mean", "uid_amt_std", "uid_amt_median", "uid_amt_deviation"):
+            for col in (
+                "uid_amt_mean",
+                "uid_amt_std",
+                "uid_amt_median",
+                "uid_amt_deviation",
+            ):
                 X[col] = X[col].astype("float64")
 
     # ============================================================
@@ -138,9 +141,7 @@ class FraudFeatureEngineeringEngine:
             # ----------------------------------------------------
             # UID
             # ----------------------------------------------------
-            X["uid"] = (
-                X["card1"].astype(str) + "_" + X["addr1"].astype(str)
-            )
+            X["uid"] = X["card1"].astype(str) + "_" + X["addr1"].astype(str)
 
             # ----------------------------------------------------
             # Frequency Encoding (TRAIN ONLY)
@@ -157,27 +158,21 @@ class FraudFeatureEngineeringEngine:
             # ----------------------------------------------------
             uid_group = X.groupby("uid")
 
-            self.uid_txn_count_map = (
-                 uid_group.size().to_dict()
-            )
+            self.uid_txn_count_map = uid_group.size().to_dict()
 
-            self.uid_amt_mean_map = (
-                uid_group["TransactionAmt"].mean().to_dict()
-            )
+            self.uid_amt_mean_map = uid_group["TransactionAmt"].mean().to_dict()
 
-            std_series = (
-                uid_group["TransactionAmt"].std().fillna(0)
-            )
+            std_series = uid_group["TransactionAmt"].std().fillna(0)
             self.uid_amt_std_map = std_series.to_dict()
 
-            self.uid_amt_median_map = (
-                uid_group["TransactionAmt"].median().to_dict()
-            )
+            self.uid_amt_median_map = uid_group["TransactionAmt"].median().to_dict()
 
             self.global_amt_mean = float(X["TransactionAmt"].mean())
             global_amt_std = X["TransactionAmt"].std()
             self.global_amt_std = (
-                float(global_amt_std) if pd.notna(global_amt_std) and global_amt_std > 0 else 1.0
+                float(global_amt_std)
+                if pd.notna(global_amt_std) and global_amt_std > 0
+                else 1.0
             )
             self._add_uid_aggregates(X)
 
@@ -203,10 +198,7 @@ class FraudFeatureEngineeringEngine:
                 if pd.api.types.is_object_dtype(X[col]):
                     self.categorical_cols.append(col)
                     self.category_levels[col] = (
-                        X[col]
-                        .astype("category")
-                        .cat.categories
-                        .tolist()
+                        X[col].astype("category").cat.categories.tolist()
                     )
 
             self.feature_schema = X.columns.tolist()
@@ -237,9 +229,7 @@ class FraudFeatureEngineeringEngine:
             X["hour"] = (X["TransactionDT"] // 3600) % 24
 
             # UID
-            X["uid"] = (
-                X["card1"].astype(str) + "_" + X["addr1"].astype(str)
-            )
+            X["uid"] = X["card1"].astype(str) + "_" + X["addr1"].astype(str)
 
             # Frequency Encoding
             self._add_frequency_features(X)
@@ -282,7 +272,7 @@ class FraudFeatureEngineeringEngine:
         self,
         X_train: pd.DataFrame,
         X_val: pd.DataFrame,
-    ) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
 
         self.fit(X_train)
         return self.transform(X_train), self.transform(X_val)

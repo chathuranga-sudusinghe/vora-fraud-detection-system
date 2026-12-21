@@ -12,8 +12,8 @@
 # way as training data.
 # ------------------------------------------------------------
 
-import pandas as pd
 import joblib
+import pandas as pd
 
 from vora_fds.paths import workspace_root
 from vora_fds.serving.model_bundles import lightgbm_bundle_paths
@@ -25,6 +25,7 @@ PROJECT_ROOT = workspace_root()
 
 PROCESSED_DIR = PROJECT_ROOT / "lakehouse" / "processed"
 CURATED_DIR = PROJECT_ROOT / "lakehouse" / "curated"
+
 
 def main():
     transformer_path = lightgbm_bundle_paths(PROJECT_ROOT)["transformer"]
@@ -59,6 +60,7 @@ def main():
     X_transformed.to_parquet(output_path, index=False)
 
     print(f"Curated batch file saved to: {output_path}")
+
 
 # ------------------------------------------------------------
 # Script entry point

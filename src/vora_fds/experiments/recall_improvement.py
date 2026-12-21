@@ -5,6 +5,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from vora_fds.evaluation.threshold_evaluation import evaluate_candidate_thresholds
+from vora_fds.evaluation.threshold_selection import select_candidate_operating_threshold
+from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
@@ -14,11 +17,7 @@ from vora_fds.training.catboost_training import (
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
-from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.train_lightgbm_candidate import fit_lightgbm_candidate
-from vora_fds.evaluation.threshold_evaluation import evaluate_candidate_thresholds
-from vora_fds.evaluation.threshold_selection import select_candidate_operating_threshold
-
 
 FALSE_NEGATIVE_ANALYSIS_THRESHOLDS: tuple[float, ...] = (0.10, 0.20)
 
@@ -86,16 +85,22 @@ def run_recall_improvement_experiment(
     X_train_transformed = transformer.fit_transform(splits["X_train"])
     X_val_transformed = transformer.transform(splits["X_val"])
     X_test_transformed = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
+    validate_feature_columns_match(
+        X_train_transformed, X_val_transformed, X_test_transformed
+    )
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
+        col
+        for col in transformer.categorical_columns_
+        if col in X_train_transformed.columns
     ]
-    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
-        X_train=X_train_transformed,
-        X_val=X_val_transformed,
-        X_test=X_test_transformed,
-        categorical_cols=categorical_cols,
+    X_train_transformed, X_val_transformed, X_test_transformed = (
+        align_categorical_features_for_lightgbm(
+            X_train=X_train_transformed,
+            X_val=X_val_transformed,
+            X_test=X_test_transformed,
+            categorical_cols=categorical_cols,
+        )
     )
 
     scale_pos_weight = calculate_scale_pos_weight(splits["y_train"])

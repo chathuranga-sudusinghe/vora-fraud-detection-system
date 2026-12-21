@@ -14,6 +14,7 @@ and prediction workflow.
 
 import json
 import logging
+
 import joblib
 import pandas as pd
 
@@ -50,7 +51,12 @@ def load_artifacts():
 
     logger.info("Artifacts loaded successfully.")
 
-    return model, transformer, threshold        #  -------->  # inside the same file, inside predict().
+    return (
+        model,
+        transformer,
+        threshold,
+    )  #  -------->  # inside the same file, inside predict().
+
 
 def predict(data: pd.DataFrame) -> pd.DataFrame:
     """
@@ -86,10 +92,10 @@ def predict(data: pd.DataFrame) -> pd.DataFrame:
         logger.info("Inference completed successfully.")
         return result
 
-    except Exception as e:
+    except Exception:
         logger.exception("Inference failed.")
         raise
 
-        #It returns to:
+        # It returns to:
         #  The code that calls predict()
         #  Usually an API endpoint or a testing script

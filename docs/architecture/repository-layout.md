@@ -12,7 +12,7 @@ Use descriptive names for maintained folders and files. Markdown documents use l
 | `src/vora_fds/features/`, `src/vora_fds/training/`, `src/vora_fds/evaluation/` | Feature preparation, model training, and evaluation |
 | `src/vora_fds/experiments/` | Experimental comparisons and tuning |
 | `src/fraud_detection/features/`, `src/ml/training/` | Legacy serialized transformer import paths |
-| `configs/` | Application and training configuration |
+| `configs/catboost_features.yaml` | Optional feature overrides for CatBoost transformer construction when PyYAML is installed |
 | `src/vora_fds/serving/telemetry/` | Python metrics, logging, health, and drift helpers |
 | `monitoring/` | Prometheus and Grafana configuration |
 | `lakehouse/`, `artifacts/models/`, `artifacts/metrics/`, `model_artifacts/` | Data pipeline paths, new serving bundles, runtime metrics, and legacy serving bundles |
@@ -31,6 +31,22 @@ Use descriptive names for maintained folders and files. Markdown documents use l
 ## Installed package
 
 Install the `vora-fraud-detection-system` distribution before invoking CLI modules with `python -m vora_fds.<group>.<module>`. The `src/` layout lets regular installations exercise the distributed package without the checkout shadowing it. Run repository data and bundle commands from the repository root after installation. Runtime agents and the historical neural-network experiment are outside the rollback release scope.
+
+## Configuration
+
+The locked environment and runtime images do not include PyYAML, so new
+transformers use the built-in feature defaults. The runtime images also omit
+the checkout's `configs/` directory. The settings consumed from
+`configs/catboost_features.yaml` match the built-in defaults.
+
+With PyYAML installed, the transformer constructor reads
+`configs/catboost_features.yaml` or an explicitly supplied config path. If the
+file exists, its top-level keys override the built-in defaults. Serving
+loads the fitted transformer from the selected bundle.
+
+The API reads `FDS_SCORING_MODE` and `FDS_MODEL_ROOT` from the environment.
+See the [local development guide](../operations/local-development.md#artifact-availability)
+for the accepted modes, bundle paths, and defaults.
 
 ## Compatibility boundaries
 
@@ -168,42 +184,18 @@ The tables in this section record the destinations used for v0.5.0. The active p
 | `docs/reports/repository_architecture_and_capability_audit.md` | `docs/evidence/architecture-audit.md` |
 | `docs/roadmap/post-v1-ai-agent-integration.md` | `docs/roadmap/ai-agent-integration.md` |
 
-## Proposed application moves
+## Test layout
 
-These paths are proposed for separate, approved batches. This table does not describe applied changes. Validate imports and relative paths per group. Verify installation and preserve artifact, API, and rollback contracts before accepting runtime moves.
-
-| Existing path | Proposed path |
+| Path | Responsibility |
 | --- | --- |
-| `tests/test_api.py` | `tests/api/test_api.py` |
-| `tests/test_data_pipeline.py` | `tests/data/test_data_pipeline.py` |
-| `tests/test_feature_contract_guards.py` | `tests/ml/test_feature_contract_guards.py` |
-| `tests/test_catboost_features.py` | `tests/ml/test_catboost_features.py` |
-| `tests/test_grafana_dashboard.py` | `tests/operations/test_grafana_dashboard.py` |
-| `tests/test_inference.py` | `tests/ml/test_inference.py` |
-| `tests/test_model_artifacts.py` | `tests/ml/test_model_artifacts.py` |
-| `tests/test_catboost_artifact_creation.py` | `tests/ml/test_catboost_artifact_creation.py` |
-| `tests/test_catboost_artifact_validation.py` | `tests/ml/test_catboost_artifact_validation.py` |
-| `tests/test_catboost_tuning.py` | `tests/ml/test_catboost_tuning.py` |
-| `tests/test_catboost_tuning_report.py` | `tests/reports/test_catboost_tuning_report.py` |
-| `tests/test_controlled_weight_search.py` | `tests/ml/test_controlled_weight_search.py` |
-| `tests/test_controlled_weight_search_report.py` | `tests/reports/test_controlled_weight_search_report.py` |
-| `tests/test_cost_sensitive_policy.py` | `tests/ml/test_cost_sensitive_policy.py` |
-| `tests/test_cost_sensitive_policy_report.py` | `tests/reports/test_cost_sensitive_policy_report.py` |
-| `tests/test_data_flow_smoke_check.py` | `tests/data/test_data_flow_smoke_check.py` |
-| `tests/test_deep_learning_baseline.py` | `tests/ml/test_deep_learning_baseline.py` |
-| `tests/test_deep_learning_baseline_report.py` | `tests/reports/test_deep_learning_baseline_report.py` |
-| `tests/test_false_negative_analysis.py` | `tests/ml/test_false_negative_analysis.py` |
-| `tests/test_false_negative_analysis_report.py` | `tests/reports/test_false_negative_analysis_report.py` |
-| `tests/test_final_policy_validation.py` | `tests/ml/test_final_policy_validation.py` |
-| `tests/test_final_policy_validation_report.py` | `tests/reports/test_final_policy_validation_report.py` |
-| `tests/test_model_family_comparison.py` | `tests/ml/test_model_family_comparison.py` |
-| `tests/test_model_family_comparison_report.py` | `tests/reports/test_model_family_comparison_report.py` |
-| `tests/test_recall_improvement.py` | `tests/ml/test_recall_improvement.py` |
-| `tests/test_recall_improvement_report.py` | `tests/reports/test_recall_improvement_report.py` |
-| `tests/test_threshold_selection_report.py` | `tests/reports/test_threshold_selection_report.py` |
-| `tests/test_predict_catboost.py` | `tests/ml/test_predict_catboost.py` |
-| `tests/test_threshold_evaluation.py` | `tests/ml/test_threshold_evaluation.py` |
-| `tests/test_threshold_selection.py` | `tests/ml/test_threshold_selection.py` |
-| `tests/test_train_lgbm_candidate.py` | `tests/ml/test_train_lgbm_candidate.py` |
-| `tests/test_training.py` | `tests/ml/test_training.py` |
-| `tests/test_train_catboost_pipeline.py` | `tests/ml/test_train_catboost_pipeline.py` |
+| `tests/unit/` | Isolated checks and default pytest discovery |
+| `tests/integration/` | API, configuration, bundle, snapshot, workflow and report checks with synthetic inputs |
+| `tests/model_integration/` | Owner-run checks that load trained bundles or fit models or preprocessors |
+| `tests/evaluation/` | Agent scenario and regression checks |
+| `tests/ci-selection.txt` | Reviewed list of explicit test files run in CI |
+
+The API contract module combines endpoint responses, controlled failures and
+metrics checks using predictor stubs. The data schema and stubbed LightGBM
+candidate tests live under `tests/unit/`. CI runs the files listed in
+`tests/ci-selection.txt`. The other integration modules include synthetic
+training-workflow and report checks, including a test that requires Torch.

@@ -136,7 +136,15 @@ Example response:
 }
 ```
 
-Error response:
+If a required CatBoost bundle file is missing, the endpoint returns HTTP 503:
+
+```json
+{
+  "detail": "CatBoost model bundle is not available"
+}
+```
+
+Other CatBoost prediction errors return HTTP 500:
 
 ```json
 {

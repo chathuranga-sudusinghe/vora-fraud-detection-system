@@ -2,6 +2,7 @@ import pandas as pd
 
 from vora_fds.serving.predict_lightgbm import FraudPredictor
 
+
 # ----------------------------------
 # Preprocessing
 # ----------------------------------
@@ -10,6 +11,7 @@ def apply_preprocessing(df: pd.DataFrame) -> pd.DataFrame:
         if df[col].dtype == "object":
             df[col] = df[col].astype("category")
     return df
+
 
 # ----------------------------------
 # Prediction Function

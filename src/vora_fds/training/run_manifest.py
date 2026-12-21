@@ -4,15 +4,14 @@ from __future__ import annotations
 
 import json
 import subprocess
-from dataclasses import dataclass, asdict
-from datetime import datetime, timezone
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from hashlib import file_digest
+from io import BufferedReader, BytesIO
 from pathlib import Path
-from typing import Any, BinaryIO, Dict, Optional
+from typing import Any
 
 import numpy as np
-
-
 
 
 # Convert numpy types → Python native types
@@ -31,7 +30,7 @@ def _json_safe(obj: Any) -> Any:
 
 
 # Calculate SHA256 hash of a file
-def file_sha256(source: BinaryIO) -> str:
+def file_sha256(source: BufferedReader | BytesIO) -> str:
     return file_digest(source, "sha256").hexdigest()
 
 
@@ -41,7 +40,7 @@ def _file_sha256(path: Path) -> str:
 
 
 # Get Git commit SHA
-def get_git_sha(project_root: Path) -> Optional[str]:
+def get_git_sha(project_root: Path) -> str | None:
     try:
         out = subprocess.check_output(
             ["git", "rev-parse", "HEAD"],
@@ -50,13 +49,13 @@ def get_git_sha(project_root: Path) -> Optional[str]:
             text=True,
         ).strip()
         return out or None
-    except Exception:
+    except Exception:  # noqa: BLE001 - Callers handle unavailable Git provenance.
         return None
 
 
 # Generate pipeline run id
 def new_run_id(prefix: str = "run") -> str:
-    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     return f"{prefix}_{ts}"
 
 
@@ -64,11 +63,11 @@ def new_run_id(prefix: str = "run") -> str:
 class RunManifest:
     run_id: str
     created_utc: str
-    git_sha: Optional[str]
+    git_sha: str | None
     stage: str
-    inputs: Dict[str, Any]
-    outputs: Dict[str, Any]
-    metrics: Dict[str, Any]
+    inputs: dict[str, Any]
+    outputs: dict[str, Any]
+    metrics: dict[str, Any]
 
 
 # Write manifest.json
@@ -91,11 +90,11 @@ def build_training_manifest(
     split_inputs: dict[str, tuple[Path, str]],
     split_cutoff_day: int | None,
     model_path: Path,
-    metrics: Dict[str, Any],
-    extra_outputs: Optional[Dict[str, Any]] = None,
+    metrics: dict[str, Any],
+    extra_outputs: dict[str, Any] | None = None,
 ) -> RunManifest:
 
-    created = datetime.now(timezone.utc).isoformat()
+    created = datetime.now(UTC).isoformat()
     inputs: dict[str, Any] = {"split_cutoff_day": split_cutoff_day}
     for name, (path, digest) in split_inputs.items():
         inputs[name] = path.relative_to(project_root).as_posix()
@@ -131,10 +130,10 @@ def build_batch_manifest(
     *,
     model_version: str,
     model_sha256: str,
-    extra_inputs: Optional[Dict[str, Any]] = None,
+    extra_inputs: dict[str, Any] | None = None,
 ) -> RunManifest:
 
-    created = datetime.now(timezone.utc).isoformat()
+    created = datetime.now(UTC).isoformat()
     git_sha = get_git_sha(project_root)
 
     inputs = {

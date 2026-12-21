@@ -1,10 +1,20 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, NotRequired, TypedDict
 
 import pandas as pd
 from lightgbm import LGBMClassifier, early_stopping, log_evaluation
+
+
+class _LightGBMParameters(TypedDict):
+    objective: str
+    n_estimators: int
+    learning_rate: float
+    num_leaves: int
+    random_state: int
+    n_jobs: int
+    scale_pos_weight: NotRequired[float]
 
 
 def fit_lightgbm_candidate(
@@ -31,7 +41,7 @@ def fit_lightgbm_candidate(
     if len(X_val) != len(y_val):
         raise ValueError("X_val and y_val size mismatch.")
 
-    model_params = {
+    model_params: _LightGBMParameters = {
         "objective": "binary",
         "n_estimators": 500,
         "learning_rate": 0.05,
@@ -48,7 +58,9 @@ def fit_lightgbm_candidate(
     if categorical_cols:
         missing_cols = [col for col in categorical_cols if col not in X_train.columns]
     if missing_cols:
-        raise ValueError(f"Categorical columns missing in training data: {missing_cols}")
+        raise ValueError(
+            f"Categorical columns missing in training data: {missing_cols}"
+        )
 
     if categorical_cols:
         for col in categorical_cols:

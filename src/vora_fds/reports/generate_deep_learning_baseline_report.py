@@ -5,13 +5,11 @@ from typing import Any
 
 from vora_fds.paths import workspace_root
 
-
 PROJECT_ROOT = workspace_root()
 
 from vora_fds.experiments.deep_learning_baseline import (
     run_deep_learning_baseline,
 )
-
 
 DEFAULT_REPORT_PATH = (
     PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "deep-learning-baseline.md"
@@ -72,9 +70,11 @@ def build_deep_learning_baseline_markdown(summary: dict[str, Any]) -> str:
         "",
         "## Purpose",
         "",
-        "This report evaluates a small PyTorch tabular MLP baseline against the "
-        "validated CatBoost default candidate under the same 5% "
-        "alert-rate constraint.",
+        (
+            "This report evaluates a small PyTorch tabular MLP baseline against the "
+            "validated CatBoost default candidate under the same 5% "
+            "alert-rate constraint."
+        ),
         "",
         "## Safety Scope",
         "",
@@ -87,13 +87,16 @@ def build_deep_learning_baseline_markdown(summary: dict[str, Any]) -> str:
         "",
         "## Torch Availability",
         "",
-        _markdown_table([summary["torch_availability"]], [
-            "available",
-            "reason",
-            "version",
-            "cuda_available",
-            "device",
-        ]),
+        _markdown_table(
+            [summary["torch_availability"]],
+            [
+                "available",
+                "reason",
+                "version",
+                "cuda_available",
+                "device",
+            ],
+        ),
         "",
         "## CatBoost Validated Baseline",
         "",
@@ -206,7 +209,9 @@ def _decision_text(decision: dict[str, Any]) -> str:
         )
     ]
     if decision.get("risks"):
-        lines.extend(["", "### Risks", "", *[f"- {risk}" for risk in decision["risks"]]])
+        lines.extend(
+            ["", "### Risks", "", *[f"- {risk}" for risk in decision["risks"]]]
+        )
     return "\n".join(lines)
 
 

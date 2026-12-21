@@ -5,9 +5,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from vora_fds.evaluation.threshold_evaluation import evaluate_candidate_thresholds
 from vora_fds.experiments.cost_sensitive_policy import (
     select_best_cost_sensitive_policy,
 )
+from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
@@ -17,10 +19,7 @@ from vora_fds.training.catboost_training import (
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
-from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.train_lightgbm_candidate import fit_lightgbm_candidate
-from vora_fds.evaluation.threshold_evaluation import evaluate_candidate_thresholds
-
 
 LIGHTGBM_POLICY_SCALE_POS_WEIGHT = 5.0
 LIGHTGBM_POLICY_THRESHOLD = 0.20
@@ -53,7 +52,9 @@ def get_optional_model_family_availability() -> dict[str, dict[str, Any]]:
     return availability
 
 
-def build_model_family_policy_rows(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def build_model_family_policy_rows(
+    candidates: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     """Flatten candidate threshold tables into policy rows."""
 
     rows = []
@@ -116,16 +117,22 @@ def run_model_family_comparison_experiment(
     X_train_transformed = transformer.fit_transform(splits["X_train"])
     X_val_transformed = transformer.transform(splits["X_val"])
     X_test_transformed = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
+    validate_feature_columns_match(
+        X_train_transformed, X_val_transformed, X_test_transformed
+    )
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
+        col
+        for col in transformer.categorical_columns_
+        if col in X_train_transformed.columns
     ]
-    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
-        X_train=X_train_transformed,
-        X_val=X_val_transformed,
-        X_test=X_test_transformed,
-        categorical_cols=categorical_cols,
+    X_train_transformed, X_val_transformed, X_test_transformed = (
+        align_categorical_features_for_lightgbm(
+            X_train=X_train_transformed,
+            X_val=X_val_transformed,
+            X_test=X_test_transformed,
+            categorical_cols=categorical_cols,
+        )
     )
 
     availability = get_optional_model_family_availability()
@@ -363,12 +370,13 @@ def _build_trained_candidate(
     }
 
 
-def evaluate_thresholds_for_policy(y_true: pd.Series, y_proba: Any) -> list[dict[str, Any]]:
-    from vora_fds.evaluation.threshold_evaluation import evaluate_candidate_thresholds
+def evaluate_thresholds_for_policy(
+    y_true: pd.Series, y_proba: Any
+) -> list[dict[str, Any]]:
 
-    return evaluate_candidate_thresholds(y_true=y_true, y_proba=np.asarray(y_proba)).to_dict(
-        orient="records"
-    )
+    return evaluate_candidate_thresholds(
+        y_true=y_true, y_proba=np.asarray(y_proba)
+    ).to_dict(orient="records")
 
 
 def _skipped_candidate(model_family: str, reason: str) -> dict[str, Any]:

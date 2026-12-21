@@ -6,7 +6,6 @@ from vora_fds.experiments.controlled_weight_search import (
     run_controlled_weight_search_experiment,
 )
 
-
 DEFAULT_POLICY_ALERT_RATE_LIMITS: tuple[float, ...] = (0.05, 0.07, 0.10)
 POLICY_COLUMNS: list[str] = [
     "scale_pos_weight",
@@ -66,21 +65,18 @@ def select_best_cost_sensitive_policy(
     if not 0 <= max_alert_rate <= 1:
         raise ValueError("max_alert_rate must be between 0 and 1.")
 
-    eligible = [
-        row for row in policy_rows if row["alert_rate"] <= max_alert_rate
-    ]
+    eligible = [row for row in policy_rows if row["alert_rate"] <= max_alert_rate]
     if not eligible:
         return None
 
-    return sorted(
+    return max(
         eligible,
         key=lambda row: (
             row["recall"],
             row["precision"],
             row["f1_score"],
         ),
-        reverse=True,
-    )[0]
+    )
 
 
 def evaluate_cost_sensitive_policies(

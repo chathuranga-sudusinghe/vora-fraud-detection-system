@@ -1,6 +1,5 @@
 from vora_fds.agents import FraudAgent
 
-
 EXPECTED_KEYS = {
     "decision",
     "risk_level",
@@ -28,7 +27,9 @@ def test_agent_output_schema_matches_contract():
 
 
 def test_failure_returns_structured_safe_fallback():
-    result = FraudAgent().analyze("force_tool_failure fraud risk for transaction TX-200")
+    result = FraudAgent().analyze(
+        "force_tool_failure fraud risk for transaction TX-200"
+    )
 
     assert result["risk_level"] == "unknown"
     assert result["confidence"] == "low"

@@ -5,11 +5,9 @@ from typing import Any
 
 from vora_fds.paths import workspace_root
 
-
 PROJECT_ROOT = workspace_root()
 
 from vora_fds.training.catboost_training import run_lightgbm_experiment
-
 
 DEFAULT_REPORT_PATH = (
     PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "threshold-selection.md"
@@ -62,9 +60,11 @@ def build_threshold_selection_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Purpose",
             "",
-            "This report evaluates candidate operating thresholds before "
-            "artifact promotion or API integration. It does not modify `/predict`, "
-            "legacy LightGBM artifacts, candidate artifacts, or production threshold files.",
+            (
+                "This report evaluates candidate operating thresholds before "
+                "artifact promotion or API integration. It does not modify `/predict`, "
+                "legacy LightGBM artifacts, candidate artifacts, or production threshold files."
+            ),
             "",
             "## Context",
             "",
@@ -95,11 +95,13 @@ def build_threshold_selection_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Interpretation",
             "",
-            "The recommended threshold is selected from validation predictions. "
-            "The test table is included as a holdout sanity check. A threshold "
-            "should only be promoted if the validation and test tradeoff between "
-            "fraud capture, precision, false positives, and alert rate is acceptable "
-            "for the intended review capacity.",
+            (
+                "The recommended threshold is selected from validation predictions. "
+                "The test table is included as a holdout sanity check. A threshold "
+                "should only be promoted if the validation and test tradeoff between "
+                "fraud capture, precision, false positives, and alert rate is acceptable "
+                "for the intended review capacity."
+            ),
             "",
             "## Safety Notes",
             "",

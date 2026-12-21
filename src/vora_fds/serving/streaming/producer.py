@@ -1,6 +1,7 @@
-from kafka import KafkaProducer
 import json
 import os
+
+from kafka import KafkaProducer
 
 KAFKA_SERVER = os.getenv("KAFKA_BOOTSTRAP", "kafka:9092")
 TOPIC = os.getenv("KAFKA_TOPIC", "fraud-transactions")
@@ -25,6 +26,8 @@ try:
     future = producer.send(TOPIC, sample_transaction)
     record_md = future.get(timeout=10)
     producer.flush()
-    print(f"Sent to Kafka: topic={record_md.topic}, partition={record_md.partition}, offset={record_md.offset}")
+    print(
+        f"Sent to Kafka: topic={record_md.topic}, partition={record_md.partition}, offset={record_md.offset}"
+    )
 finally:
     producer.close()

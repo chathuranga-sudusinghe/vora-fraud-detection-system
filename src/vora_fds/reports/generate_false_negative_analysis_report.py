@@ -5,16 +5,18 @@ from typing import Any
 
 from vora_fds.paths import workspace_root
 
-
 PROJECT_ROOT = workspace_root()
 
 from vora_fds.experiments.false_negative_analysis import (
     run_false_negative_analysis,
 )
 
-
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "false-negative-analysis.md"
+    PROJECT_ROOT
+    / "docs"
+    / "evidence"
+    / "model-selection"
+    / "false-negative-analysis.md"
 )
 COUNT_COLUMNS = [
     "row_count",
@@ -60,9 +62,11 @@ def build_false_negative_analysis_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Purpose",
             "",
-            "This report analyzes fraud cases missed by the current best "
-            "production-like policy and identifies data or feature "
-            "patterns that may explain remaining recall gaps.",
+            (
+                "This report analyzes fraud cases missed by the current best "
+                "production-like policy and identifies data or feature "
+                "patterns that may explain remaining recall gaps."
+            ),
             "",
             "## Safety Scope",
             "",
@@ -120,15 +124,23 @@ def build_false_negative_analysis_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Interpretation Guidance",
             "",
-            "- Prioritize groups with both high false-negative counts and high "
-            "missed-fraud rate.",
-            "- Compare missed groups against true-positive groups before adding "
-            "new features.",
-            "- Treat high identity-missingness concentrations as data-quality or "
-            "coverage gaps, not automatic model defects.",
-            "- Candidate follow-ups include safer historical aggregations, "
-            "identity/device missingness features, and targeted categorical "
-            "frequency or risk encodings fit on training data only.",
+            (
+                "- Prioritize groups with both high false-negative counts and high "
+                "missed-fraud rate."
+            ),
+            (
+                "- Compare missed groups against true-positive groups before adding "
+                "new features."
+            ),
+            (
+                "- Treat high identity-missingness concentrations as data-quality or "
+                "coverage gaps, not automatic model defects."
+            ),
+            (
+                "- Candidate follow-ups include safer historical aggregations, "
+                "identity/device missingness features, and targeted categorical "
+                "frequency or risk encodings fit on training data only."
+            ),
             "",
         ]
     )

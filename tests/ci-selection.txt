@@ -1,0 +1,15 @@
+# Add only reviewed, model-free test modules.
+tests/unit/test_ci_selection.py
+tests/unit/test_data_pipeline.py
+tests/unit/test_dev_startup.py
+tests/unit/test_inference.py
+tests/unit/test_threshold_evaluation.py
+tests/unit/test_threshold_selection.py
+tests/unit/test_train_lgbm_candidate.py
+tests/integration/test_api_contract.py
+tests/integration/test_catboost_artifact_creation.py
+tests/integration/test_catboost_artifact_validation.py
+tests/integration/test_grafana_dashboard.py
+tests/integration/test_model_bundle_paths.py
+tests/integration/test_predict_catboost.py
+tests/integration/test_publish_transaction_snapshot.py

@@ -3,15 +3,15 @@ Evaluation Module
 -----------------
 Handles validation metrics calculation.
 """
-from typing import Dict, Union
+
 import pandas as pd
 from sklearn.metrics import (
-    roc_auc_score,
     accuracy_score,
+    confusion_matrix,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
-    confusion_matrix,
+    roc_auc_score,
 )
 
 
@@ -19,12 +19,11 @@ def evaluate_model(
     y_true: pd.Series,
     y_proba: pd.Series,
     threshold: float,
-) -> Dict[str, Union[float, int]]:
-    
+) -> dict[str, float | int]:
     """
     Evaluate model performance using given threshold.
     """
-      
+
     # --- DEBUG: Input validation ---
     # Ensure valid inputs before metric calculation
     if len(y_true) == 0 or len(y_proba) == 0:
@@ -33,7 +32,7 @@ def evaluate_model(
     if len(y_true) != len(y_proba):
         raise ValueError("y_true and y_proba size mismatch.")
 
-    # --- DEBUG: Validate threshold range --- 
+    # --- DEBUG: Validate threshold range ---
     if not 0 <= threshold <= 1:
         raise ValueError("Threshold must be between 0 and 1.")
 
@@ -44,7 +43,7 @@ def evaluate_model(
     # --- Compute ROC-AUC safely ---
     if y_true.nunique() < 2:
         raise ValueError("ROC-AUC cannot be computed with only one class in y_true.")
-    
+
     # Core metrics
     roc_auc = roc_auc_score(y_true, y_proba)
     accuracy = accuracy_score(y_true, y_pred)
@@ -57,7 +56,7 @@ def evaluate_model(
 
     if cm.shape != (2, 2):
         raise ValueError("Confusion matrix is not binary 2x2.")
-    
+
     # Extract confusion matrix components (tn, fp, fn, tp)
     tn, fp, fn, tp = cm.ravel()
 

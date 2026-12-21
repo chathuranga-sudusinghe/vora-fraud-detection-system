@@ -5,14 +5,12 @@ from typing import Any
 
 from vora_fds.paths import workspace_root
 
-
 PROJECT_ROOT = workspace_root()
 
 from vora_fds.experiments.cost_sensitive_policy import (
     POLICY_COLUMNS,
     run_cost_sensitive_policy_experiment,
 )
-
 
 DEFAULT_REPORT_PATH = (
     PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "cost-sensitive-policy.md"
@@ -60,9 +58,11 @@ def build_cost_sensitive_policy_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Purpose",
             "",
-            "This report evaluates weight-threshold policies under "
-            "business alert-rate constraints. It searches for a combination that "
-            "improves recall while keeping alert volume within a manageable limit.",
+            (
+                "This report evaluates weight-threshold policies under "
+                "business alert-rate constraints. It searches for a combination that "
+                "improves recall while keeping alert volume within a manageable limit."
+            ),
             "",
             "## Safety Scope",
             "",

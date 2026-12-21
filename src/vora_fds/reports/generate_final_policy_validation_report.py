@@ -5,16 +5,18 @@ from typing import Any
 
 from vora_fds.paths import workspace_root
 
-
 PROJECT_ROOT = workspace_root()
 
 from vora_fds.experiments.final_policy_validation import (
     run_final_policy_validation,
 )
 
-
 DEFAULT_REPORT_PATH = (
-    PROJECT_ROOT / "docs" / "evidence" / "model-selection" / "final-policy-validation.md"
+    PROJECT_ROOT
+    / "docs"
+    / "evidence"
+    / "model-selection"
+    / "final-policy-validation.md"
 )
 CANDIDATE_COLUMNS = [
     "candidate",
@@ -69,9 +71,11 @@ def build_final_policy_validation_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Purpose",
             "",
-            "This report compares the strongest post-feature candidate "
-            "policies on validation and test data before any artifact promotion "
-            "or API integration.",
+            (
+                "This report compares the strongest post-feature candidate "
+                "policies on validation and test data before any artifact promotion "
+                "or API integration."
+            ),
             "",
             "## Safety Scope",
             "",
@@ -117,9 +121,11 @@ def build_final_policy_validation_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Promotion Gate",
             "",
-            "A candidate must have `alert_rate <= 0.05` on both validation and "
-            "test. Eligible candidates are ranked by highest test recall, then "
-            "highest test precision, then highest test F1-score.",
+            (
+                "A candidate must have `alert_rate <= 0.05` on both validation and "
+                "test. Eligible candidates are ranked by highest test recall, then "
+                "highest test precision, then highest test F1-score."
+            ),
             "",
         ]
     )

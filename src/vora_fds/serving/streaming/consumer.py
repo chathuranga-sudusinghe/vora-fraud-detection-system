@@ -11,13 +11,13 @@
 # Producer → Kafka Topic → Consumer → FastAPI Model → Prediction
 # ------------------------------------------------------------
 
-from kafka import KafkaConsumer, KafkaAdminClient
 import json
 import logging
 import os
 import time
-import requests
 
+import requests
+from kafka import KafkaAdminClient, KafkaConsumer
 
 # ------------------------------------------------------------
 # Logging configuration
@@ -57,13 +57,12 @@ def post_with_retry(url, payload, retries=30, sleep=2):
     last_err = None
 
     for attempt in range(1, retries + 1):
-
         try:
             r = requests.post(url, json=payload, timeout=10)
             r.raise_for_status()
             return r.json()
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - Retry failures at the HTTP boundary.
             last_err = e
             logger.warning(f"Retrying API call (attempt {attempt}/{retries})... {e}")
             time.sleep(sleep)
@@ -80,7 +79,6 @@ def wait_for_kafka(bootstrap: str, timeout_s: int = 120) -> None:
     start = time.time()
 
     while True:
-
         try:
             admin = KafkaAdminClient(
                 bootstrap_servers=bootstrap,
@@ -92,7 +90,6 @@ def wait_for_kafka(bootstrap: str, timeout_s: int = 120) -> None:
             return
 
         except Exception as e:
-
             if time.time() - start > timeout_s:
                 logger.exception("Kafka did not become ready in time.")
                 raise
@@ -110,24 +107,18 @@ wait_for_kafka(KAFKA_SERVER, timeout_s=120)
 # ------------------------------------------------------------
 
 consumer = KafkaConsumer(
-
     # Topic to subscribe
     KAFKA_TOPIC,
-
     # Kafka broker address
     bootstrap_servers=KAFKA_SERVER,
-
     # Deserialize message JSON
     value_deserializer=lambda m: json.loads(m.decode("utf-8")),
-
     # Start reading from earliest offset
     auto_offset_reset="earliest",
-
     # Enable automatic offset commit
     enable_auto_commit=True,
-
     # Consumer group ID
-    group_id=KAFKA_GROUP_ID
+    group_id=KAFKA_GROUP_ID,
 )
 
 logger.info("Kafka consumer started...")
@@ -138,7 +129,6 @@ logger.info("Kafka consumer started...")
 # ------------------------------------------------------------
 
 for message in consumer:
-
     try:
         # Extract transaction payload
         transaction = message.value
@@ -147,10 +137,9 @@ for message in consumer:
             logger.warning("Skipping empty Kafka message")
             continue
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - Isolate malformed message failures.
         logger.warning(f"Skipping invalid Kafka message: {e}")
         continue
-
 
     logger.info(f"Received transaction: {transaction}")
 

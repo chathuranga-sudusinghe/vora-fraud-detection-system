@@ -5,6 +5,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from vora_fds.evaluation.threshold_evaluation import evaluate_candidate_thresholds
 from vora_fds.experiments.cost_sensitive_policy import (
     select_best_cost_sensitive_policy,
 )
@@ -13,6 +14,7 @@ from vora_fds.experiments.model_family_comparison import (
     LIGHTGBM_POLICY_THRESHOLD,
     MODEL_FAMILY_MAX_ALERT_RATE,
 )
+from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.catboost_training import (
     DEFAULT_IDENTITY_PATH,
     DEFAULT_TRANSACTION_PATH,
@@ -22,9 +24,7 @@ from vora_fds.training.catboost_training import (
     prepare_time_based_train_val_test_split,
     validate_feature_columns_match,
 )
-from vora_fds.features.catboost_features import CatBoostFeatureTransformer
 from vora_fds.training.train_lightgbm_candidate import fit_lightgbm_candidate
-from vora_fds.evaluation.threshold_evaluation import evaluate_candidate_thresholds
 
 
 def get_catboost_availability() -> dict[str, Any]:
@@ -63,7 +63,9 @@ def generate_catboost_tuning_candidates() -> list[dict[str, Any]]:
     ]
 
 
-def build_catboost_policy_rows(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def build_catboost_policy_rows(
+    candidates: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     rows = []
     for candidate in candidates:
         if candidate["status"] != "trained":
@@ -120,16 +122,22 @@ def run_catboost_tuning_experiment(
     X_train_transformed = transformer.fit_transform(splits["X_train"])
     X_val_transformed = transformer.transform(splits["X_val"])
     X_test_transformed = transformer.transform(splits["X_test"])
-    validate_feature_columns_match(X_train_transformed, X_val_transformed, X_test_transformed)
+    validate_feature_columns_match(
+        X_train_transformed, X_val_transformed, X_test_transformed
+    )
 
     categorical_cols = [
-        col for col in transformer.categorical_columns_ if col in X_train_transformed.columns
+        col
+        for col in transformer.categorical_columns_
+        if col in X_train_transformed.columns
     ]
-    X_train_transformed, X_val_transformed, X_test_transformed = align_categorical_features_for_lightgbm(
-        X_train=X_train_transformed,
-        X_val=X_val_transformed,
-        X_test=X_test_transformed,
-        categorical_cols=categorical_cols,
+    X_train_transformed, X_val_transformed, X_test_transformed = (
+        align_categorical_features_for_lightgbm(
+            X_train=X_train_transformed,
+            X_val=X_val_transformed,
+            X_test=X_test_transformed,
+            categorical_cols=categorical_cols,
+        )
     )
 
     benchmark = _train_lightgbm_benchmark(
@@ -245,7 +253,7 @@ def _train_or_skip_catboost_candidate(
             y_test=y_test,
             categorical_cols=categorical_cols,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Preserve CPU fallback on GPU failures.
         cpu_params = _catboost_params(candidate_config["params"], task_type="CPU")
         result = _fit_catboost_candidate(
             candidate=candidate_config["candidate"],

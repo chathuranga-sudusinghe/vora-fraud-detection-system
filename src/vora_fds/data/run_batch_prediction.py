@@ -34,7 +34,9 @@ def _feature_columns(path: Path) -> list[str]:
         or any(not isinstance(name, str) or not name.strip() for name in names)
         or len(names) != len(set(names))
     ):
-        raise ValueError("LightGBM feature columns must be a nonempty list of unique names.")
+        raise ValueError(
+            "LightGBM feature columns must be a nonempty list of unique names."
+        )
     return names
 
 
@@ -58,7 +60,9 @@ def _score_batch(curated_path: Path, predictions_path: Path) -> tuple[Path, str,
     print("Loading curated batch data...")
     features = pd.read_parquet(curated_path)
     if list(features.columns) != expected_columns:
-        raise ValueError("Curated batch columns must exactly match the LightGBM feature order.")
+        raise ValueError(
+            "Curated batch columns must exactly match the LightGBM feature order."
+        )
 
     print("Loading trained model...")
     # Hash and load the same open file so replacing its path cannot change what is loaded.
@@ -71,7 +75,9 @@ def _score_batch(curated_path: Path, predictions_path: Path) -> tuple[Path, str,
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
         raise ValueError("LightGBM model file changed while loading.")
     if model.booster_.feature_name() != expected_columns:
-        raise ValueError("LightGBM booster feature names must exactly match the bundle feature order.")
+        raise ValueError(
+            "LightGBM booster feature names must exactly match the bundle feature order."
+        )
 
     print("Generating fraud probabilities...")
     results = features.copy()
@@ -92,7 +98,9 @@ def main() -> Path:
 def run_with_manifest() -> str:
     curated_path = CURATED_DIR / CURATED_FILENAME
     predictions_path = CURATED_DIR / PREDICTIONS_FILENAME
-    model_path, model_version, model_sha256 = _score_batch(curated_path, predictions_path)
+    model_path, model_version, model_sha256 = _score_batch(
+        curated_path, predictions_path
+    )
 
     run_id = new_run_id("batch")
     manifest = build_batch_manifest(
